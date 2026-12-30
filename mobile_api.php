@@ -39,6 +39,8 @@ function mboardReviewsDb(): PDO {
     $pdo = new PDO('sqlite:' . $dbPath);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->exec('PRAGMA journal_mode = WAL');
+    $pdo->exec('PRAGMA synchronous = NORMAL');
     $pdo->exec('PRAGMA busy_timeout = 10000');
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS app_reviews (
