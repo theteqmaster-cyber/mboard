@@ -7,7 +7,7 @@ require_once('/var/www/html/mobile_cloud_guard.php');
 
 if (!defined('MBOARD_WS_PORT'))           define('MBOARD_WS_PORT', 8790);
 if (!defined('MBOARD_UDP_PORT'))          define('MBOARD_UDP_PORT', 45459);
-if (!defined('MBOARD_RELAY_MIN_VERSION')) define('MBOARD_RELAY_MIN_VERSION', 3);
+if (!defined('MBOARD_RELAY_MIN_VERSION')) define('MBOARD_RELAY_MIN_VERSION', 4);
 if (!defined('MBOARD_RELAY_PY'))          define('MBOARD_RELAY_PY', '/var/www/html/mboard/ws_relay.py');
 if (!defined('MBOARD_DATA_DIR'))  define('MBOARD_DATA_DIR', '/var/www/html/mboard/data');
 if (!defined('MBOARD_LOG_FILE'))  define('MBOARD_LOG_FILE', MBOARD_DATA_DIR . '/ws_relay.log');

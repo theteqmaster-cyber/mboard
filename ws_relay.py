@@ -176,6 +176,7 @@ class BoardStore:
                 margin_left REAL NOT NULL DEFAULT 36.0,
                 margin_right REAL NOT NULL DEFAULT 924.0,
                 deleted INTEGER NOT NULL DEFAULT 0,
+                offline_pending_json TEXT NOT NULL DEFAULT '[]',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -196,6 +197,23 @@ class BoardStore:
             );
             CREATE INDEX IF NOT EXISTS idx_mboard_reviews_created
                 ON app_reviews(created_at DESC);
+            CREATE TABLE IF NOT EXISTS board_reads (
+                board_id TEXT PRIMARY KEY,
+                board_title TEXT NOT NULL,
+                board_version INTEGER NOT NULL DEFAULT 1,
+                content_hash TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'draft',
+                course_tag TEXT NOT NULL DEFAULT '',
+                draft_markdown TEXT NOT NULL DEFAULT '',
+                approved_markdown TEXT NOT NULL DEFAULT '',
+                diagram_count INTEGER NOT NULL DEFAULT 0,
+                tile_count INTEGER NOT NULL DEFAULT 1,
+                redo_comment TEXT NOT NULL DEFAULT '',
+                model_used TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                approved_at TEXT NOT NULL DEFAULT ''
+            );
             """
         )
         # Strictly additive migrations for existing mboard.db databases (zero data loss!)
@@ -210,6 +228,7 @@ class BoardStore:
             ("margin_left", "REAL NOT NULL DEFAULT 36.0"),
             ("margin_right", "REAL NOT NULL DEFAULT 924.0"),
             ("deleted", "INTEGER NOT NULL DEFAULT 0"),
+            ("offline_pending_json", "TEXT NOT NULL DEFAULT '[]'"),
         ]
         for col_name, col_def in migrations:
             if col_name not in existing_cols:
@@ -257,11 +276,138 @@ class BoardStore:
         row = self.conn.execute("SELECT version FROM boards WHERE id = ?", (board_id,)).fetchone()
         return int(row["version"] or 1) if row else 1
 
-    def can_role_edit(self, role: str, board_id: str, mobile_peers_online: int) -> bool:
+    def is_risky_offline_edit(self, role: str, board_id: str, mobile_peers_online: int) -> bool:
         origin = self.get_board_origin(board_id)
-        if origin == "mobile" and role == "desktop" and mobile_peers_online <= 0:
-            return False
-        return True
+        return origin == "mobile" and role == "desktop" and mobile_peers_online <= 0
+
+    def _compute_items_y_bounds(self, items: List[Dict[str, Any]]) -> Tuple[float, float]:
+        min_y = float("inf")
+        max_y = float("-inf")
+        for it in items:
+            itype = it.get("type")
+            if itype == "stroke":
+                for pt in it.get("points") or []:
+                    if isinstance(pt, (list, tuple)) and len(pt) >= 2:
+                        py = float(pt[1])
+                        if py < min_y:
+                            min_y = py
+                        if py > max_y:
+                            max_y = py
+            elif itype == "shape":
+                y1, y2 = float(it.get("y1", 0.0)), float(it.get("y2", 0.0))
+                min_y = min(min_y, y1, y2)
+                max_y = max(max_y, y1, y2)
+            elif itype == "text":
+                ty = float(it.get("y", 0.0))
+                lines = str(it.get("text") or "").splitlines() or [""]
+                fs = float(it.get("fontSize") or 20.0)
+                eh = max(70.0 if it.get("sticky") else fs * 1.4, len(lines) * fs * 1.45 + 16.0)
+                min_y = min(min_y, ty)
+                max_y = max(max_y, ty + eh)
+        return (min_y, max_y)
+
+    def _shift_item_y(self, item: Dict[str, Any], dy: float) -> Dict[str, Any]:
+        cp = json.loads(json.dumps(item))
+        itype = cp.get("type")
+        if itype == "stroke":
+            pts = cp.get("points") or []
+            cp["points"] = [[round(float(p[0]), 2), round(float(p[1]) + dy, 2)] for p in pts if isinstance(p, (list, tuple)) and len(p) >= 2]
+        elif itype == "shape":
+            cp["y1"] = round(float(cp.get("y1", 0.0)) + dy, 2)
+            cp["y2"] = round(float(cp.get("y2", 0.0)) + dy, 2)
+        elif itype == "text":
+            cp["y"] = round(float(cp.get("y", 0.0)) + dy, 2)
+        return cp
+
+    def append_items_below_last_ink(
+        self,
+        base_items: List[Dict[str, Any]],
+        incoming_items: List[Dict[str, Any]],
+        divider_label: str,
+        margin_left: float = 36.0,
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        """Appends risky offline edits neatly below the board's lowest existing ink so nothing is lost."""
+        existing_ids = {str(it.get("id") or "") for it in base_items}
+        fresh = [it for it in incoming_items if isinstance(it, dict) and str(it.get("id") or "") not in existing_ids]
+        if not fresh:
+            return (list(base_items), 0)
+
+        out = list(base_items)
+        _, base_max_y = self._compute_items_y_bounds(base_items)
+        inc_min_y, _ = self._compute_items_y_bounds(fresh)
+        if not (base_max_y > float("-inf")):
+            # Base board was blank — keep incoming items in place cleanly!
+            out.extend(fresh)
+            return (out, len(fresh))
+
+        # Snap start cleanly to diary 36u rhythm, 3 lines below last ink, with visible divider note!
+        divider_y = round(((base_max_y + 72.0) // 36.0) * 36.0, 2)
+        target_y = divider_y + 44.0
+        dy = (target_y - inc_min_y) if (inc_min_y < float("inf")) else 0.0
+        out.append({
+            "id": "div_" + secrets.token_hex(5),
+            "type": "text",
+            "text": divider_label,
+            "x": round(margin_left + 8.0, 2),
+            "y": divider_y,
+            "color": "#B45309",
+            "fontSize": 14,
+            "sticky": False,
+        })
+        for it in fresh:
+            out.append(self._shift_item_y(it, dy))
+        return (out, len(fresh))
+
+    def _get_offline_pending(self, board_id: str) -> List[Dict[str, Any]]:
+        row = self.conn.execute("SELECT offline_pending_json FROM boards WHERE id = ?", (board_id,)).fetchone()
+        if not row:
+            return []
+        try:
+            data = json.loads(row["offline_pending_json"] or "[]")
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def _save_offline_pending(self, board_id: str, items: List[Dict[str, Any]]) -> None:
+        self.conn.execute(
+            "UPDATE boards SET offline_pending_json = ? WHERE id = ?",
+            (json.dumps(items, separators=(",", ":")), board_id),
+        )
+        self.conn.commit()
+
+    def record_offline_pc_item(self, board_id: str, item: Dict[str, Any]) -> None:
+        pend = self._get_offline_pending(board_id)
+        iid = str(item.get("id") or "")
+        pend = [p for p in pend if str(p.get("id") or "") != iid]
+        pend.append(item)
+        self._save_offline_pending(board_id, pend)
+
+    def remove_offline_pc_items(self, board_id: str, ids: List[str]) -> None:
+        id_set = set(str(x) for x in ids)
+        pend = [p for p in self._get_offline_pending(board_id) if str(p.get("id") or "") not in id_set]
+        self._save_offline_pending(board_id, pend)
+
+    def merge_offline_mobile_edits(self, board_id: str, incoming_items: List[Dict[str, Any]], base_version: int = 0) -> Dict[str, Any]:
+        """Merges offline Mobile edits made to a Gateway-origin board by appending below last ink."""
+        self._load_board_into_cache(board_id)
+        row = self.conn.execute("SELECT margin_left, version FROM boards WHERE id = ?", (board_id,)).fetchone()
+        m_left = float(row["margin_left"]) if row and row["margin_left"] is not None else 36.0
+        cur_ver = int(row["version"] or 1) if row else 1
+        cur_items = self.items_cache.get(board_id, [])
+
+        self._push_undo(board_id)
+        # Always append below last ink when risky offline edits arrive (user explicitly requested!)
+        merged, added_count = self.append_items_below_last_ink(
+            cur_items,
+            incoming_items,
+            "--- Offline Mobile Edits (Merged on Sync) ---",
+            margin_left=m_left,
+        )
+        if added_count > 0:
+            self.items_cache[board_id] = merged
+            ver = self._flush_board(board_id)
+            return {"ok": True, "added": added_count, "version": ver}
+        return {"ok": True, "added": 0, "version": cur_ver}
 
     def resolve_board_id(self, requested: Optional[str]) -> str:
         bid = str(requested or "").strip()
@@ -605,17 +751,35 @@ class BoardStore:
         updated_at = str(board.get("updated_at") or now)
         dev_id = str(board.get("owner_device_id") or owner_device_id or "")
 
-        existing = self.conn.execute("SELECT version, origin FROM boards WHERE id = ?", (bid,)).fetchone()
+        existing = self.conn.execute("SELECT version, origin, offline_pending_json FROM boards WHERE id = ?", (bid,)).fetchone()
         if existing and str(existing["origin"] or "gateway") == "gateway":
             # Never let a mobile push overwrite a gateway-origin board's ownership
             return {"ok": False, "reason": "origin_mismatch"}
-        if existing and int(existing["version"] or 1) > version and not deleted:
+
+        # If PC edited this mobile-origin board while Phone was offline, append those risky PC edits
+        # cleanly BELOW Phone's last ink so zero work is lost and both devices converge!
+        pc_offline_merged = 0
+        if existing and not deleted:
+            try:
+                pc_pending = json.loads(existing["offline_pending_json"] or "[]")
+                if isinstance(pc_pending, list) and pc_pending:
+                    items, pc_offline_merged = self.append_items_below_last_ink(
+                        items,
+                        pc_pending,
+                        "--- Offline PC Edits (Merged on Sync) ---",
+                        margin_left=m_left,
+                    )
+                    version = max(version, int(existing["version"] or 1)) + 1
+            except Exception:
+                pass
+
+        if existing and int(existing["version"] or 1) > version and not deleted and pc_offline_merged == 0:
             return {"ok": True, "skipped": True, "id": bid}
 
         self.conn.execute(
             "INSERT INTO boards "
-            "(id, title, paper_style, items_json, frame_json, origin, owner_device_id, version, margin_left, margin_right, deleted, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, 'mobile', ?, ?, ?, ?, ?, ?, ?) "
+            "(id, title, paper_style, items_json, frame_json, origin, owner_device_id, version, margin_left, margin_right, deleted, offline_pending_json, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, 'mobile', ?, ?, ?, ?, ?, '[]', ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET "
             "title = excluded.title, "
             "paper_style = excluded.paper_style, "
@@ -626,6 +790,7 @@ class BoardStore:
             "margin_left = excluded.margin_left, "
             "margin_right = excluded.margin_right, "
             "deleted = excluded.deleted, "
+            "offline_pending_json = '[]', "
             "updated_at = excluded.updated_at",
             (
                 bid,
@@ -653,7 +818,7 @@ class BoardStore:
             self.items_cache[bid] = items
             self.frame_cache[bid] = frame
             self.preview_cache.pop(bid, None)
-        return {"ok": True, "id": bid, "version": version, "deleted": bool(deleted)}
+        return {"ok": True, "id": bid, "version": version, "deleted": bool(deleted), "pc_offline_merged": pc_offline_merged}
 
     def rename_board(self, board_id: str, title: str) -> None:
         clean = (title or "").strip()[:60]
@@ -933,7 +1098,7 @@ async def process_http_request(path: str, request_headers: Any):
             {
                 "ok": True,
                 "service": "mboard-ws-relay",
-                "version": 3,
+                "version": 4,
                 "port": PORT,
                 "udp_port": UDP_DISCOVERY_PORT,
                 "lan_ip": net["lan_ip"],
@@ -1011,21 +1176,11 @@ async def handle_client(ws: Any, path: str = "/") -> None:
         "connected_at": time.time(),
     }
 
-    async def guard_edit(bid: str) -> bool:
+    async def check_risky_edit(bid: str) -> bool:
+        """Non-blocking conflict detector: NEVER locks out the user; warns & tracks offline PC edits."""
         role = CLIENTS.get(ws, {}).get("role", "desktop")
         pc = peer_counts()
-        if not store.can_role_edit(role, bid, pc["mobile"]):
-            await send_one(
-                ws,
-                {
-                    "t": "readonly_blocked",
-                    "board_id": bid,
-                    "origin": store.get_board_origin(bid),
-                    "reason": "Mobile-origin board is read-only on PC until your phone reconnects.",
-                },
-            )
-            return False
-        return True
+        return store.is_risky_offline_edit(role, bid, pc["mobile"])
 
     try:
         async for raw_msg in ws:
@@ -1047,8 +1202,6 @@ async def handle_client(ws: Any, path: str = "/") -> None:
             if mtype == "s0":
                 sid = str(msg.get("id") or ("st_" + secrets.token_hex(5)))
                 bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                if not await guard_edit(bid):
-                    continue
                 x = round(float(msg.get("x", 0.0)), 2)
                 y = round(float(msg.get("y", 0.0)), 2)
                 stroke_obj = {
@@ -1059,6 +1212,7 @@ async def handle_client(ws: Any, path: str = "/") -> None:
                     "width": round(float(msg.get("width", 2.8)), 2),
                     "points": [[x, y]],
                     "_board_id": bid,
+                    "_owner_ws": ws,
                 }
                 store.live_strokes[sid] = stroke_obj
                 await broadcast(
@@ -1099,14 +1253,17 @@ async def handle_client(ws: Any, path: str = "/") -> None:
                 live = store.live_strokes.pop(sid, None)
                 if live is not None:
                     bid = str(live.pop("_board_id", store.active_board_id))
-                    if not await guard_edit(bid):
-                        continue
+                    live.pop("_owner_ws", None)
+                    risky = await check_risky_edit(bid)
                     if len(live["points"]) == 1:
                         p0 = live["points"][0]
                         live["points"].append([round(p0[0] + 0.5, 2), round(p0[1] + 0.5, 2)])
                     store.add_item(bid, live)
+                    if risky:
+                        store.record_offline_pc_item(bid, live)
                     ver = store.get_board_version(bid)
                     await broadcast({"t": "s1", "board_id": bid, "version": ver, "item": live}, exclude=ws)
+                    await send_one(ws, {"t": "s1_ack", "board_id": bid, "id": sid, "version": ver})
                 continue
 
             if mtype == "cur":
@@ -1240,7 +1397,15 @@ async def handle_client(ws: Any, path: str = "/") -> None:
                     if res.get("ok"):
                         bid = str(board_obj["id"])
                         full = store.get_board_payload(bid)
-                        await send_one(ws, {"t": "board_push_ack", "id": bid, "version": res.get("version", 1)})
+                        await send_one(
+                            ws,
+                            {
+                                "t": "board_push_ack",
+                                "id": bid,
+                                "version": res.get("version", 1),
+                                "pc_offline_merged": int(res.get("pc_offline_merged", 0)),
+                            },
+                        )
                         await broadcast(
                             {
                                 "t": "boards_list",
@@ -1251,7 +1416,82 @@ async def handle_client(ws: Any, path: str = "/") -> None:
                             exclude=ws,
                         )
                         if full:
-                            await broadcast({"t": "board_synced", "board": full}, exclude=ws)
+                            # If risky PC offline edits were appended below Phone's last ink, broadcast merged board to BOTH!
+                            if int(res.get("pc_offline_merged", 0)) > 0:
+                                await broadcast({"t": "board_synced", "board": full, "offline_merged": True})
+                            else:
+                                await broadcast({"t": "board_synced", "board": full}, exclude=ws)
+                continue
+
+            # Offline Append-Below-Last-Ink Merge (Mobile edited a Gateway-origin board while disconnected!)
+            if mtype == "offline_append_merge":
+                bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
+                incoming_items = msg.get("items") if isinstance(msg.get("items"), list) else []
+                base_ver = int(msg.get("base_version") or 0)
+                mres = store.merge_offline_mobile_edits(bid, incoming_items, base_version=base_ver)
+                full = store.get_board_payload(bid)
+                if full:
+                    await broadcast({"t": "board_synced", "board": full, "offline_merged": mres.get("added", 0) > 0})
+                continue
+
+            # Deferred Batch Sync (High-performance default mode: flushes queued strokes/deletes/frame in 1 atomic burst!)
+            if mtype == "deferred_batch":
+                bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
+                risky = await check_risky_edit(bid)
+                added = msg.get("added") if isinstance(msg.get("added"), list) else []
+                deleted_ids = msg.get("deleted") if isinstance(msg.get("deleted"), list) else []
+                frame_in = msg.get("frame") if isinstance(msg.get("frame"), dict) else None
+                changed = False
+                if added:
+                    store._load_board_into_cache(bid)
+                    store._push_undo(bid)
+                    existing_map = {str(x.get("id") or ""): i for i, x in enumerate(store.items_cache[bid])}
+                    for it in added:
+                        if not isinstance(it, dict):
+                            continue
+                        iid = str(it.get("id") or ("it_" + secrets.token_hex(5)))
+                        it["id"] = iid
+                        if iid in existing_map:
+                            store.items_cache[bid][existing_map[iid]] = it
+                        else:
+                            existing_map[iid] = len(store.items_cache[bid])
+                            store.items_cache[bid].append(it)
+                        if risky:
+                            store.record_offline_pc_item(bid, it)
+                    changed = True
+                if deleted_ids:
+                    rm_set = set(str(x) for x in deleted_ids if x)
+                    if rm_set:
+                        store._load_board_into_cache(bid)
+                        if not changed:
+                            store._push_undo(bid)
+                        store.items_cache[bid] = [x for x in store.items_cache[bid] if str(x.get("id") or "") not in rm_set]
+                        if risky:
+                            store.remove_offline_pc_items(bid, list(rm_set))
+                        changed = True
+                if frame_in is not None:
+                    store.set_frame(bid, frame_in)
+                    await broadcast({"t": "frame", "board_id": bid, "frame": store.frame_cache[bid]}, exclude=ws)
+                if changed:
+                    ver = store._flush_board(bid)
+                    await send_one(ws, {"t": "batch_ack", "board_id": bid, "version": ver, "added": len(added), "deleted": len(deleted_ids)})
+                    await broadcast(
+                        {"t": "replace_items", "board_id": bid, "version": ver, "items": store.items_cache[bid]},
+                        exclude=ws,
+                    )
+                continue
+
+            # Explicit client-provided items replace (reliable Undo/Redo fallback after relay restart!)
+            if mtype == "replace_items_local":
+                bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
+                new_items = msg.get("items")
+                if isinstance(new_items, list):
+                    store._load_board_into_cache(bid)
+                    store._push_undo(bid)
+                    store.items_cache[bid] = [x for x in new_items if isinstance(x, dict)]
+                    ver = store._flush_board(bid)
+                    await broadcast({"t": "replace_items", "board_id": bid, "version": ver, "items": store.items_cache[bid]}, exclude=ws)
+                    await send_one(ws, {"t": "batch_ack", "board_id": bid, "version": ver})
                 continue
 
             # Explicit fresh boards list
@@ -1272,9 +1512,10 @@ async def handle_client(ws: Any, path: str = "/") -> None:
                 item = msg.get("item")
                 if isinstance(item, dict):
                     bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                    if not await guard_edit(bid):
-                        continue
+                    risky = await check_risky_edit(bid)
                     store.add_item(bid, item)
+                    if risky:
+                        store.record_offline_pc_item(bid, item)
                     ver = store.get_board_version(bid)
                     await broadcast({"t": "add", "board_id": bid, "version": ver, "item": item}, exclude=ws)
                 continue
@@ -1284,11 +1525,12 @@ async def handle_client(ws: Any, path: str = "/") -> None:
                 items = msg.get("items")
                 if isinstance(items, list) and items:
                     bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                    if not await guard_edit(bid):
-                        continue
+                    risky = await check_risky_edit(bid)
                     for it in items:
                         if isinstance(it, dict):
                             store.add_item(bid, it)
+                            if risky:
+                                store.record_offline_pc_item(bid, it)
                     board = store.get_board_payload(bid)
                     if board:
                         await broadcast({"t": "replace_items", "board_id": bid, "version": board["version"], "items": board["items"]})
@@ -1298,9 +1540,10 @@ async def handle_client(ws: Any, path: str = "/") -> None:
                 item = msg.get("item")
                 if isinstance(item, dict):
                     bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                    if not await guard_edit(bid):
-                        continue
+                    risky = await check_risky_edit(bid)
                     if store.update_item(bid, item):
+                        if risky:
+                            store.record_offline_pc_item(bid, item)
                         ver = store.get_board_version(bid)
                         await broadcast({"t": "upd", "board_id": bid, "version": ver, "item": item}, exclude=ws)
                 continue
@@ -1309,18 +1552,17 @@ async def handle_client(ws: Any, path: str = "/") -> None:
                 ids = msg.get("ids")
                 if isinstance(ids, list) and ids:
                     bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                    if not await guard_edit(bid):
-                        continue
+                    risky = await check_risky_edit(bid)
                     removed = store.delete_items(bid, ids)
                     if removed:
+                        if risky:
+                            store.remove_offline_pc_items(bid, removed)
                         ver = store.get_board_version(bid)
                         await broadcast({"t": "del", "board_id": bid, "version": ver, "ids": removed}, exclude=ws)
                 continue
 
             if mtype == "clear":
                 bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                if not await guard_edit(bid):
-                    continue
                 store.clear_board(bid)
                 ver = store.get_board_version(bid)
                 await broadcast({"t": "replace_items", "board_id": bid, "version": ver, "items": []})
@@ -1328,38 +1570,34 @@ async def handle_client(ws: Any, path: str = "/") -> None:
 
             if mtype == "undo":
                 bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                if not await guard_edit(bid):
-                    continue
                 items = store.undo(bid)
                 if items is not None:
                     ver = store.get_board_version(bid)
                     await broadcast({"t": "replace_items", "board_id": bid, "version": ver, "items": items})
+                else:
+                    await send_one(ws, {"t": "undo_empty", "board_id": bid})
                 continue
 
             if mtype == "redo":
                 bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                if not await guard_edit(bid):
-                    continue
                 items = store.redo(bid)
                 if items is not None:
                     ver = store.get_board_version(bid)
                     await broadcast({"t": "replace_items", "board_id": bid, "version": ver, "items": items})
+                else:
+                    await send_one(ws, {"t": "redo_empty", "board_id": bid})
                 continue
 
             if mtype == "frame":
                 frame = msg.get("frame")
                 if isinstance(frame, dict):
                     bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                    if not await guard_edit(bid):
-                        continue
                     nxt = store.set_frame(bid, frame)
                     await broadcast({"t": "frame", "board_id": bid, "frame": nxt}, exclude=ws)
                 continue
 
             if mtype == "paper_style":
                 bid = store.resolve_board_id(msg.get("board_id") or CLIENTS[ws].get("board_id"))
-                if not await guard_edit(bid):
-                    continue
                 s = store.set_paper_style(bid, str(msg.get("style") or "diary"))
                 ver = store.get_board_version(bid)
                 await broadcast({"t": "paper_style", "board_id": bid, "version": ver, "style": s})
@@ -1432,8 +1670,6 @@ async def handle_client(ws: Any, path: str = "/") -> None:
 
             if mtype == "board_rename":
                 bid = str(msg.get("board_id") or CLIENTS[ws].get("board_id") or store.active_board_id)
-                if not await guard_edit(bid):
-                    continue
                 store.rename_board(bid, str(msg.get("title") or ""))
                 await broadcast(
                     {
@@ -1448,8 +1684,6 @@ async def handle_client(ws: Any, path: str = "/") -> None:
             if mtype == "board_delete":
                 bid = str(msg.get("board_id") or "")
                 if bid:
-                    if not await guard_edit(bid):
-                        continue
                     new_active = store.delete_board(bid)
                     await broadcast(
                         {
@@ -1464,7 +1698,16 @@ async def handle_client(ws: Any, path: str = "/") -> None:
     except websockets.exceptions.ConnectionClosed:
         pass
     finally:
+        # Clean up any orphaned mid-stroke live_strokes owned by the disconnecting client!
+        aborted_by_board: Dict[str, List[str]] = {}
+        for sid, st in list(store.live_strokes.items()):
+            if st.get("_owner_ws") is ws:
+                bid = str(st.get("_board_id") or store.active_board_id)
+                aborted_by_board.setdefault(bid, []).append(sid)
+                store.live_strokes.pop(sid, None)
         CLIENTS.pop(ws, None)
+        for bid, sids in aborted_by_board.items():
+            await broadcast({"t": "s_abort", "board_id": bid, "ids": sids})
         await broadcast({"t": "peers", "peers": peer_counts()})
 
 
@@ -1490,7 +1733,7 @@ async def main() -> None:
             max_size=4 * 1024 * 1024,
             process_request=process_http_request,
         ):
-            print(f"[mboard] ws_relay v2 listening on ws://{HOST}:{PORT} + udp :{UDP_DISCOVERY_PORT}", flush=True)
+            print(f"[mboard] ws_relay v4 listening on ws://{HOST}:{PORT} + udp :{UDP_DISCOVERY_PORT}", flush=True)
             await stop_event.wait()
     except OSError as exc:
         if exc.errno == errno.EADDRINUSE:

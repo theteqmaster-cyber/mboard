@@ -364,14 +364,135 @@ header("Pragma: no-cache");
     padding: 7px 16px;
     border-radius: 999px;
     background: rgba(254, 243, 199, 0.97);
-    border: 1.5px solid rgba(217, 119, 6, 0.55);
+    border: 1.5px solid rgba(217, 119, 6, 0.65);
     color: #92400e;
-    font-size: 0.78rem;
+    font-size: 0.77rem;
     font-weight: 800;
     box-shadow: 0 10px 26px rgba(146, 64, 14, 0.16);
     pointer-events: auto;
   }
   .readonly-banner.show { display: inline-flex; }
+
+  .btn.live-on {
+    background: rgba(5, 150, 105, 0.16);
+    border-color: rgba(5, 150, 105, 0.55);
+    color: #047857;
+  }
+  .btn.sync-dirty {
+    background: rgba(217, 119, 6, 0.14);
+    border-color: rgba(217, 119, 6, 0.55);
+    color: #92400e;
+  }
+  .asswrite-btn.on {
+    background: rgba(5, 150, 105, 0.15) !important;
+    border-color: rgba(5, 150, 105, 0.5) !important;
+    color: #047857 !important;
+  }
+  .asswrite-chip {
+    position: fixed;
+    left: 50%;
+    bottom: 76px;
+    transform: translateX(-50%) translateY(10px);
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 12px 6px 14px;
+    border-radius: 999px;
+    background: rgba(27, 36, 50, 0.92);
+    color: #FAF6EE;
+    font-size: 0.76rem;
+    font-weight: 700;
+    box-shadow: 0 10px 24px rgba(27, 36, 50, 0.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .asswrite-chip.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .asswrite-chip button {
+    border: none;
+    background: rgba(255, 255, 255, 0.16);
+    color: #FEF3C7;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .asswrite-chip button:hover { background: rgba(255, 255, 255, 0.28); }
+
+  /* ── ASSREAD DRAFTS MAILBOX MODAL ── */
+  .drafts-modal-card {
+    width: 100%;
+    max-width: 980px;
+    height: 84vh;
+    background: #FFFDF8;
+    border: 1.5px solid var(--border);
+    border-radius: 22px;
+    padding: 18px 20px;
+    box-shadow: 0 24px 60px rgba(27, 36, 50, 0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .drafts-split {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+  }
+  .drafts-sidebar {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 4px;
+    border-right: 1px solid var(--border);
+  }
+  .draft-list-item {
+    padding: 10px 12px;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: var(--paper);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .draft-list-item:hover { border-color: var(--border-strong); background: #fff; }
+  .draft-list-item.active { border-color: var(--accent); background: rgba(29, 78, 216, 0.06); }
+  .draft-editor-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .draft-md-area {
+    flex: 1;
+    width: 100%;
+    min-height: 220px;
+    resize: none;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1.5px solid var(--border);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.83rem;
+    line-height: 1.55;
+    outline: none;
+  }
+  .draft-md-area:focus { border-color: var(--accent); background: #fff; }
+  @media (max-width: 780px) {
+    .drafts-split { grid-template-columns: 1fr; }
+    .drafts-sidebar { max-height: 170px; border-right: none; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  }
 
   .zoom-lock-btn.locked {
     background: #1B2432 !important;
@@ -1225,6 +1346,7 @@ header("Pragma: no-cache");
         <span id="dashPhoneLbl">Connecting Relay...</span>
       </button>
       <button type="button" class="btn sm" id="dashRefreshBtn" title="Refresh LAN IP, QR &amp; ARP keep-alive">↻ Refresh IP</button>
+      <button type="button" class="btn sm accent" id="dashDraftsBtn" title="Review assRead board transcripts before publishing to iLearn">📬 Drafts</button>
       <button type="button" class="btn sm" id="dashReviewsBtn" title="View synced mobile app reviews">⭐ Reviews</button>
       <a href="/mboard/download_apk.php" class="btn sm emerald" title="Download mBoard Pad Android APK">📱 Pad APK</a>
       <a href="/" class="btn sm">← Gateway</a>
@@ -1361,6 +1483,9 @@ header("Pragma: no-cache");
         <span class="status-dot"></span>
         <span id="phoneStatusLabel">Connecting...</span>
       </div>
+      <button type="button" class="btn sm" id="syncNowBtn" title="Sync buffered edits with Gateway &amp; Phone now">↻ Sync</button>
+      <button type="button" class="btn sm" id="liveSyncBtn" title="Toggle instant live stroke projection (OFF = fast deferred batch sync)">⚡ Live: OFF</button>
+      <button type="button" class="btn sm accent hide-sm" id="boardDraftsBtn" title="Open assRead Drafts Mailbox -> iLearn Bridge">📬 Drafts</button>
       <button type="button" class="btn hide-sm" id="paperStyleBtn" title="Switch paper ruling: Diary Lines / Graph Grid / Blank">
         📖 Diary Lines
       </button>
@@ -1373,16 +1498,22 @@ header("Pragma: no-cache");
       <button type="button" class="btn hide-sm" id="exportPngBtn" title="Save current viewport as PNG">
         ↓ PNG
       </button>
-      <a href="/mboard/download_apk.php" class="btn emerald" title="Download mBoard Pad Android APK">
+      <a href="/mboard/download_apk.php" class="btn emerald hide-sm" title="Download mBoard Pad Android APK">
         📱 Pad APK
       </a>
       <a href="/" class="btn hide-sm">Gateway</a>
     </div>
   </div>
 
-  <!-- ── READ-ONLY DISCONNECT BANNER (MOBILE BOARD OFFLINE GUARD) ── -->
+  <!-- ── NON-BLOCKING CONFLICT WARNING BANNER (MOBILE BOARD OFFLINE) ── -->
   <div class="readonly-banner" id="readonlyBanner">
-    <span>🔒 Mobile-Origin Board • Read-Only until Phone reconnects</span>
+    <span>⚠ Phone Offline — Risky edit on Mobile board (saves cleanly &amp; appends below last ink on sync)</span>
+  </div>
+
+  <!-- ── ASSWRITE AUTO-SCROLL UNDO CHIP ── -->
+  <div class="asswrite-chip" id="assWriteChip">
+    <span id="assWriteChipText">✦ assWrite +4 lines</span>
+    <button type="button" id="assWriteUndoBtn">Undo</button>
   </div>
 
   <!-- ── PHONE PAIR / LIVE QR POPOVER ── -->
@@ -1439,8 +1570,9 @@ header("Pragma: no-cache");
     <button type="button" class="tool-btn" id="clearBtn" title="Clear Page">✦</button>
   </div>
 
-  <!-- ── ZOOM PILL (WITH LOCK CURRENT ZOOM & FIT MARGINS) ── -->
+  <!-- ── ZOOM PILL (WITH LOCK CURRENT ZOOM, ASSWRITE & FIT MARGINS) ── -->
   <div class="zoom-pill">
+    <button type="button" class="btn sm asswrite-btn on" id="assWriteToggleBtn" title="assWrite Offline Auto-Scroll Companion (auto-scrolls smoothly when writing reaches bottom of screen)">✦ assWrite</button>
     <button type="button" class="btn icon-only" id="zoomOutBtn" title="Zoom Out">−</button>
     <span id="zoomLabel" style="min-width:44px;text-align:center;">100%</span>
     <button type="button" class="btn icon-only" id="zoomInBtn" title="Zoom In">＋</button>
@@ -1450,6 +1582,31 @@ header("Pragma: no-cache");
   </div>
 
   <textarea id="inlineTextInput" rows="2" placeholder="Write on the line..."></textarea>
+</div>
+
+<!-- ── ASSREAD DRAFTS MAILBOX MODAL (REVIEW -> EDIT -> APPROVE TO ILEARN OR REQUEST DO-OVER) ── -->
+<div class="reviews-modal-bg" id="draftsModalBg">
+  <div class="drafts-modal-card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <div>
+        <div style="font-size:1.06rem;font-weight:800;color:var(--ink);">📬 assRead Drafts Mailbox → iLearn Bridge</div>
+        <div id="draftsSummarySub" style="font-size:0.78rem;color:var(--ink-soft);">Passive AI board readings stay here until you review &amp; approve them for iLearn.</div>
+      </div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;">
+        <button type="button" class="btn sm primary" id="draftsRunAssReadBtn">▶ Read Next Board</button>
+        <button type="button" class="btn sm" id="draftsRefreshBtn">↻ Refresh</button>
+        <button type="button" class="btn sm" id="draftsCloseBtn">✕</button>
+      </div>
+    </div>
+    <div class="drafts-split">
+      <div class="drafts-sidebar" id="draftsListSidebar"></div>
+      <div class="draft-editor-pane" id="draftEditorPane">
+        <div style="margin:auto;text-align:center;color:var(--ink-soft);font-size:0.86rem;padding:24px;">
+          Select a draft on the left or click <strong>▶ Read Next Board</strong> to have <strong>assRead</strong> transcribe a board.
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- ── MOBILE APP REVIEWS VIEWER MODAL ── -->
@@ -1521,6 +1678,33 @@ header("Pragma: no-cache");
     cam: { x: 0, y: 0, z: 1.0 },
     zoomLocked: false,
 
+    // Performance-First Deferred Sync (default OFF -> calm batching; Live Sync button turns ON!)
+    liveSync: false,
+    deferredAdded: new Map(), // id -> full item
+    deferredDeleted: new Set(),
+    deferredFrameDirty: false,
+    deferredTimer: null,
+    localUndoStack: [],
+    localRedoStack: [],
+    riskyToastShownForBoard: null,
+
+    // Agent #1 assWrite (100% Offline Writing Auto-Scroll Companion)
+    assWrite: {
+      config: { enabled: true, trigger_zone_pct: 76, dwell_ms: 750, scroll_lines: 4, cooldown_ms: 1800 },
+      dwellTimer: null,
+      animRaf: null,
+      chipTimer: null,
+      lastScrollTs: 0,
+      lastScrollDelta: 0,
+      lastScrollAt: 0,
+      telemetry: { scrolls: 0, lines_advanced: 0, undos: 0, manual_overrides: 0 },
+    },
+
+    // Agent #2 assRead Drafts Mailbox state
+    drafts: [],
+    draftCounts: { draft: 0, redo_requested: 0, approved: 0 },
+    selectedDraftId: null,
+
     // Tools
     tool: 'pen',
     color: '#1B2432',
@@ -1586,6 +1770,10 @@ header("Pragma: no-cache");
   // ── VIEW SWITCHING (LANDING DASH <-> BOARD WORKSPACE) ──
   function enterBoardView(boardId, pushHash = true) {
     if (boardId && boardId !== state.activeBoardId) {
+      flushDeferredSync('switch');
+      state.localUndoStack = [];
+      state.localRedoStack = [];
+      state.riskyToastShownForBoard = null;
       wsSend({ t: 'board_switch', board_id: boardId });
     }
     state.view = 'board';
@@ -1597,11 +1785,15 @@ header("Pragma: no-cache");
     }
     resizeCanvas();
     updateReadOnlyBanner();
+    updateSyncUi();
     state.needsRedraw = true;
   }
 
   function enterLandingView(clearHash = true) {
     if (activeTextAnchor) commitInlineText();
+    flushDeferredSync('leave');
+    flushAssWriteTelemetry();
+    cancelAssWriteDwell();
     document.getElementById('phonePopover').classList.remove('open');
     state.view = 'dash';
     updateReadOnlyBanner();
@@ -1614,6 +1806,7 @@ header("Pragma: no-cache");
       wsSend({ t: 'list_boards' });
     }
     renderLandingBoards();
+    refreshDraftsBadge();
   }
 
   function updateGreeting() {
@@ -1799,22 +1992,228 @@ header("Pragma: no-cache");
     return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' • ' + d.toTimeString().slice(0, 5);
   }
 
-  function isReadOnlyBoard() {
+  // Non-blocking conflict awareness: NEVER lock out editing!
+  function isRiskyConflictBoard() {
     return state.boardOrigin === 'mobile' && state.mobileCount <= 0;
   }
 
   function updateReadOnlyBanner() {
     const el = document.getElementById('readonlyBanner');
-    if (el) el.classList.toggle('show', state.view === 'board' && isReadOnlyBoard());
+    if (el) el.classList.toggle('show', state.view === 'board' && isRiskyConflictBoard());
   }
 
-  function guardPcWrite() {
-    if (isReadOnlyBoard()) {
-      showToast('🔒 Mobile board is Read-Only on PC — connect mBoard Pad on your phone to edit.');
-      return false;
+  function warnIfRiskyOnce() {
+    if (isRiskyConflictBoard() && state.riskyToastShownForBoard !== state.activeBoardId) {
+      state.riskyToastShownForBoard = state.activeBoardId;
+      showToast('⚠ Phone Offline — edits save & will append below last ink on sync.');
     }
     return true;
   }
+
+  function pushLocalUndo() {
+    state.localUndoStack.push(JSON.parse(JSON.stringify(state.items)));
+    if (state.localUndoStack.length > 35) state.localUndoStack.shift();
+    state.localRedoStack = [];
+  }
+
+  function deferredPendingCount() {
+    return state.deferredAdded.size + state.deferredDeleted.size + (state.deferredFrameDirty ? 1 : 0);
+  }
+
+  function updateSyncUi() {
+    const syncBtn = document.getElementById('syncNowBtn');
+    const liveBtn = document.getElementById('liveSyncBtn');
+    const cnt = deferredPendingCount();
+    if (syncBtn) {
+      syncBtn.classList.toggle('sync-dirty', cnt > 0);
+      syncBtn.textContent = cnt > 0 ? `↻ Sync (${cnt})` : '✓ Synced';
+    }
+    if (liveBtn) {
+      liveBtn.classList.toggle('live-on', state.liveSync);
+      liveBtn.textContent = state.liveSync ? '⚡ Live: ON' : '⚡ Live: OFF';
+    }
+  }
+
+  function scheduleDeferredSync() {
+    updateSyncUi();
+    if (state.deferredTimer) clearTimeout(state.deferredTimer);
+    state.deferredTimer = setTimeout(() => flushDeferredSync('idle'), 5000);
+  }
+
+  function queueDeferredAdd(item) {
+    if (!item || !item.id) return;
+    state.deferredDeleted.delete(item.id);
+    state.deferredAdded.set(item.id, item);
+    scheduleDeferredSync();
+  }
+
+  function queueDeferredDelete(ids) {
+    for (const id of ids) {
+      state.deferredAdded.delete(id);
+      state.deferredDeleted.add(id);
+    }
+    scheduleDeferredSync();
+  }
+
+  function flushDeferredSync(reason = 'manual') {
+    if (state.deferredTimer) {
+      clearTimeout(state.deferredTimer);
+      state.deferredTimer = null;
+    }
+    const cnt = deferredPendingCount();
+    if (cnt === 0 || !state.connected || !state.activeBoardId) {
+      updateSyncUi();
+      return;
+    }
+    wsSend({
+      t: 'deferred_batch',
+      board_id: state.activeBoardId,
+      added: Array.from(state.deferredAdded.values()),
+      deleted: Array.from(state.deferredDeleted),
+      ...(state.deferredFrameDirty ? { frame: state.frame } : {}),
+    });
+    state.deferredAdded.clear();
+    state.deferredDeleted.clear();
+    state.deferredFrameDirty = false;
+    updateSyncUi();
+    if (reason === 'manual') showToast('✓ Synced edits to Gateway');
+  }
+
+  // ── AGENT #1: assWrite (100% OFFLINE AUTO-SCROLL COMPANION) ──
+  function loadAssWriteConfig() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('mboard_asswrite_cfg_v1') || 'null');
+      if (saved && typeof saved === 'object') {
+        state.assWrite.config = { ...state.assWrite.config, ...saved };
+      }
+    } catch (_) {}
+    updateAssWriteBtn();
+    fetch('/mboard/read_api.php?action=agent_config', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => {
+        if (d && d.ok && d.asswrite) {
+          // Keep user's quick local toggle if explicitly saved? Merge live server tuning cleanly:
+          state.assWrite.config = { ...state.assWrite.config, ...d.asswrite };
+          try { localStorage.setItem('mboard_asswrite_cfg_v1', JSON.stringify(state.assWrite.config)); } catch (_) {}
+          updateAssWriteBtn();
+        }
+      })
+      .catch(() => {});
+  }
+
+  function updateAssWriteBtn() {
+    const btn = document.getElementById('assWriteToggleBtn');
+    if (!btn) return;
+    const on = !!state.assWrite.config.enabled;
+    btn.classList.toggle('on', on);
+    btn.textContent = on ? '✦ assWrite' : '✦ assWrite OFF';
+  }
+
+  function cancelAssWriteDwell() {
+    if (state.assWrite.dwellTimer) {
+      clearTimeout(state.assWrite.dwellTimer);
+      state.assWrite.dwellTimer = null;
+    }
+    if (state.assWrite.animRaf) {
+      cancelAnimationFrame(state.assWrite.animRaf);
+      state.assWrite.animRaf = null;
+    }
+  }
+
+  function smoothGlideCamY(deltaWorldY, onDone) {
+    cancelAssWriteDwell();
+    const startY = state.cam.y;
+    const targetY = startY + deltaWorldY;
+    const dur = 260;
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - p, 3);
+      state.cam.y = startY + (targetY - startY) * ease;
+      state.needsRedraw = true;
+      if (p < 1) {
+        state.assWrite.animRaf = requestAnimationFrame(step);
+      } else {
+        state.assWrite.animRaf = null;
+        if (onDone) onDone();
+      }
+    };
+    state.assWrite.animRaf = requestAnimationFrame(step);
+  }
+
+  function showAssWriteChip(linesCount) {
+    const chip = document.getElementById('assWriteChip');
+    const txt = document.getElementById('assWriteChipText');
+    if (!chip || !txt) return;
+    txt.textContent = `✦ assWrite +${linesCount} lines`;
+    chip.classList.add('show');
+    if (state.assWrite.chipTimer) clearTimeout(state.assWrite.chipTimer);
+    state.assWrite.chipTimer = setTimeout(() => chip.classList.remove('show'), 2600);
+  }
+
+  function evaluateAssWriteAfterStroke(stroke) {
+    const cfg = state.assWrite.config;
+    if (!cfg.enabled || !stroke || !stroke.points || stroke.points.length < 2) return;
+    if (stroke.tool !== 'pen' && stroke.tool !== 'highlighter') return;
+
+    let minSx = Infinity, maxSx = -Infinity, minSy = Infinity, maxSy = -Infinity;
+    for (const [wx, wy] of stroke.points) {
+      const sc = worldToScreen(wx, wy);
+      if (sc.x < minSx) minSx = sc.x;
+      if (sc.x > maxSx) maxSx = sc.x;
+      if (sc.y < minSy) minSy = sc.y;
+      if (sc.y > maxSy) maxSy = sc.y;
+    }
+    const spanPx = Math.hypot(maxSx - minSx, maxSy - minSy);
+    if (spanPx < 6) return; // Ignore tiny accidental taps/dots!
+
+    const zoneThreshold = window.innerHeight * ((cfg.trigger_zone_pct || 76) / 100);
+    if (maxSy < zoneThreshold) return;
+
+    const now = performance.now();
+    if (now - state.assWrite.lastScrollTs < (cfg.cooldown_ms || 1800)) return;
+
+    cancelAssWriteDwell();
+    state.assWrite.dwellTimer = setTimeout(() => {
+      state.assWrite.dwellTimer = null;
+      if (state.draggingMode || state.view !== 'board' || !state.assWrite.config.enabled) return;
+      const lines = Math.max(2, Math.min(8, Number(cfg.scroll_lines || 4)));
+      const deltaWorld = lines * 36;
+      state.assWrite.lastScrollTs = performance.now();
+      state.assWrite.lastScrollAt = performance.now();
+      state.assWrite.lastScrollDelta = deltaWorld;
+      state.assWrite.telemetry.scrolls += 1;
+      state.assWrite.telemetry.lines_advanced += lines;
+      smoothGlideCamY(deltaWorld);
+      showAssWriteChip(lines);
+    }, Math.max(300, Number(cfg.dwell_ms || 750)));
+  }
+
+  function flushAssWriteTelemetry() {
+    const tel = state.assWrite.telemetry;
+    if (tel.scrolls === 0 && tel.undos === 0 && tel.manual_overrides === 0) return;
+    const payload = {
+      agent_id: 'asswrite',
+      event: 'batch',
+      board_id: state.activeBoardId || '',
+      device: 'pc',
+      scrolls: tel.scrolls,
+      lines_advanced: tel.lines_advanced,
+      undos: tel.undos,
+      manual_overrides: tel.manual_overrides,
+    };
+    state.assWrite.telemetry = { scrolls: 0, lines_advanced: 0, undos: 0, manual_overrides: 0 };
+    fetch('/mboard/read_api.php?action=telemetry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  }
+  setInterval(flushAssWriteTelemetry, 35000);
+  window.addEventListener('beforeunload', () => {
+    flushDeferredSync('unload');
+    flushAssWriteTelemetry();
+  });
 
   function computePcCreationMargins() {
     // At PC writing zoom, place red margins near screen edges with clean minimal inset
@@ -1856,7 +2255,7 @@ header("Pragma: no-cache");
       const stLbl = styleLabels[b.paper_style || 'diary'] || '📖 Diary';
       const cnt = Number(b.item_count || 0);
       const isMob = (b.origin || 'gateway') === 'mobile';
-      const roTag = isMob && state.mobileCount <= 0 ? ' • Read-Only' : '';
+      const warnTag = isMob && state.mobileCount <= 0 ? ' • ⚠ Offline Risk' : '';
       return `
         <div class="board-card ${isAct ? 'is-active' : ''}" data-open-board="${esc(b.id)}">
           <div class="board-thumb-wrap">
@@ -1867,12 +2266,12 @@ header("Pragma: no-cache");
           <div class="board-card-body">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;">
               <div class="board-card-title" style="margin:0;">${esc(b.title)}</div>
-              <span class="origin-chip ${isMob ? 'mobile' : 'gateway'}">${isMob ? '📱 Mobile' : '💻 Gateway'}${roTag}</span>
+              <span class="origin-chip ${isMob ? 'mobile' : 'gateway'}">${isMob ? '📱 Mobile' : '💻 Gateway'}${warnTag}</span>
             </div>
             <div class="board-card-meta">${cnt} ${cnt === 1 ? 'item' : 'items'} • ${esc(formatUpdated(b.updated_at))}</div>
           </div>
           <div class="board-card-foot">
-            <span class="board-open-lbl">${isMob && state.mobileCount <= 0 ? 'View Board →' : 'Open Board →'}</span>
+            <span class="board-open-lbl">Open Board →</span>
             <div class="board-card-tools">
               <button type="button" class="mini-icon-btn" data-pdf-board="${esc(b.id)}" title="Export Multi-Page PDF">📄</button>
               <button type="button" class="mini-icon-btn" data-rename-board="${esc(b.id)}" title="Rename board">✎</button>
@@ -1912,10 +2311,6 @@ header("Pragma: no-cache");
         e.stopPropagation();
         const bid = btn.dataset.renameBoard;
         const cur = state.boards.find(x => x.id === bid);
-        if ((cur?.origin || 'gateway') === 'mobile' && state.mobileCount <= 0) {
-          showToast('🔒 Connect phone to rename a mobile-origin board.');
-          return;
-        }
         const title = prompt('Rename board:', cur?.title || 'Diary Page');
         if (title && title.trim()) {
           wsSend({ t: 'board_rename', board_id: bid, title: title.trim() });
@@ -1929,10 +2324,6 @@ header("Pragma: no-cache");
         if (state.boards.length <= 1) { showToast('Keep at least one diary board'); return; }
         const bid = btn.dataset.deleteBoard;
         const cur = state.boards.find(x => x.id === bid);
-        if ((cur?.origin || 'gateway') === 'mobile' && state.mobileCount <= 0) {
-          showToast('🔒 Connect phone to delete a mobile-origin board.');
-          return;
-        }
         if (confirm(`Delete "${cur?.title || 'this board'}" permanently?`)) {
           wsSend({ t: 'board_delete', board_id: bid });
           showToast('Board deleted');
@@ -2128,14 +2519,41 @@ header("Pragma: no-cache");
           }
           return;
         }
+        if (t === 's_abort' && msg.id) {
+          state.liveStrokes.delete(msg.id);
+          state.needsRedraw = true;
+          return;
+        }
+        if (t === 'batch_ack' || t === 's1_ack') {
+          if (msg.risky) warnIfRiskyOnce();
+          return;
+        }
+        if (t === 'undo_empty') {
+          if (state.localUndoStack.length > 0) {
+            state.localRedoStack.push(JSON.parse(JSON.stringify(state.items)));
+            state.items = state.localUndoStack.pop();
+            wsSend({ t: 'replace_items_local', board_id: state.activeBoardId, items: state.items });
+            state.needsRedraw = true;
+          }
+          return;
+        }
+        if (t === 'redo_empty') {
+          if (state.localRedoStack.length > 0) {
+            state.localUndoStack.push(JSON.parse(JSON.stringify(state.items)));
+            state.items = state.localRedoStack.pop();
+            wsSend({ t: 'replace_items_local', board_id: state.activeBoardId, items: state.items });
+            state.needsRedraw = true;
+          }
+          return;
+        }
         if (t === 'cur') {
           if (msg.board_id && msg.board_id !== state.activeBoardId) return;
           state.remoteCursor = { x: msg.x, y: msg.y, down: !!msg.down, color: msg.color || '#1D4ED8', ts: performance.now() };
           state.needsRedraw = true;
           return;
         }
-        if (t === 'readonly_blocked') {
-          showToast('🔒 ' + (msg.reason || 'Board is currently Read-Only.'));
+        if (t === 'conflict_warning') {
+          warnIfRiskyOnce();
           updateReadOnlyBanner();
           return;
         }
@@ -2149,6 +2567,9 @@ header("Pragma: no-cache");
             if (msg.board.frame) state.frame = msg.board.frame;
             state.needsRedraw = true;
             updateReadOnlyBanner();
+            if (msg.conflict_appended) {
+              showToast('⚠ Offline edits merged safely below last ink!');
+            }
           }
           return;
         }
@@ -2289,6 +2710,10 @@ header("Pragma: no-cache");
       const targetId = decodeURIComponent(m[1]);
       enterBoardView(targetId, false);
     }
+
+    loadAssWriteConfig();
+    refreshDraftsBadge();
+    updateSyncUi();
 
     // Safety fallback so loader never stalls even if WS takes longer
     setTimeout(dismissLoader, 1600);
@@ -2651,8 +3076,14 @@ header("Pragma: no-cache");
       fontSize: 20,
       sticky: !!anchor.sticky,
     };
+    pushLocalUndo();
+    warnIfRiskyOnce();
     state.items.push(item);
-    wsSend({ t: 'add', board_id: state.activeBoardId, item });
+    if (state.liveSync) {
+      wsSend({ t: 'add', board_id: state.activeBoardId, item });
+    } else {
+      queueDeferredAdd(item);
+    }
     state.needsRedraw = true;
   }
 
@@ -2665,8 +3096,9 @@ header("Pragma: no-cache");
     }
   });
 
-  // ── POINTER EVENTS (UNCHANGED) ──
+  // ── POINTER EVENTS (NON-BLOCKING + DEFERRED SYNC + ASSWRITE YIELD) ──
   canvas.addEventListener('pointerdown', (e) => {
+    cancelAssWriteDwell();
     if (activeTextAnchor) commitInlineText();
     document.getElementById('phonePopover').classList.remove('open');
     canvas.setPointerCapture(e.pointerId);
@@ -2689,18 +3121,8 @@ header("Pragma: no-cache");
       return;
     }
 
-    // In Read-Only mode (Mobile board while phone disconnected), dragging pans safely without editing!
-    if (isReadOnlyBoard()) {
-      state.draggingMode = 'pan';
-      state.dragStartClient = { x: sx, y: sy };
-      state.dragStartCam = { ...state.cam };
-      if (state.tool !== 'select') {
-        showToast('🔒 Read-Only Mobile Board — dragging pans view. Connect phone to edit.');
-      }
-      return;
-    }
-
     if (state.tool === 'text' || state.tool === 'sticky') {
+      warnIfRiskyOnce();
       openInlineText(wpt.x, wpt.y, state.tool === 'sticky');
       return;
     }
@@ -2708,6 +3130,8 @@ header("Pragma: no-cache");
     if (state.tool === 'select') {
       const hit = hitTestItem(wpt.x, wpt.y, 12);
       if (hit) {
+        pushLocalUndo();
+        warnIfRiskyOnce();
         state.selectedItemId = hit.id;
         state.draggingMode = 'item-move';
         state.dragStartWorld = wpt;
@@ -2723,6 +3147,8 @@ header("Pragma: no-cache");
     }
 
     if (state.tool === 'eraser') {
+      pushLocalUndo();
+      warnIfRiskyOnce();
       state.draggingMode = 'erase';
       state.erasedIdsThisSweep.clear();
       const hit = hitTestItem(wpt.x, wpt.y, 16);
@@ -2735,6 +3161,7 @@ header("Pragma: no-cache");
     }
 
     if (state.tool === 'pen' || state.tool === 'highlighter') {
+      warnIfRiskyOnce();
       const id = uid('st');
       const st = {
         id,
@@ -2748,11 +3175,14 @@ header("Pragma: no-cache");
       state.pendingPoints = [];
       state.lastFlushTs = performance.now();
       state.draggingMode = 'draw';
-      wsSend({ t: 's0', board_id: state.activeBoardId, id, tool: st.tool, color: st.color, width: st.width, x: wpt.x, y: wpt.y });
+      if (state.liveSync) {
+        wsSend({ t: 's0', board_id: state.activeBoardId, id, tool: st.tool, color: st.color, width: st.width, x: wpt.x, y: wpt.y });
+      }
       state.needsRedraw = true;
       return;
     }
 
+    warnIfRiskyOnce();
     state.draggingMode = 'shape';
     state.draftShape = {
       id: uid('sh'),
@@ -2836,13 +3266,15 @@ header("Pragma: no-cache");
       const prev = pts[pts.length - 1];
       if (Math.hypot(wpt.x - prev[0], wpt.y - prev[1]) >= 1.2 / state.cam.z) {
         pts.push([wpt.x, wpt.y]);
-        state.pendingPoints.push([wpt.x, wpt.y]);
         state.needsRedraw = true;
-        const now = performance.now();
-        if (now - state.lastFlushTs >= 16 && state.pendingPoints.length > 0) {
-          wsSend({ t: 'sp', id: state.activeLocalStroke.id, pts: state.pendingPoints });
-          state.pendingPoints = [];
-          state.lastFlushTs = now;
+        if (state.liveSync) {
+          state.pendingPoints.push([wpt.x, wpt.y]);
+          const now = performance.now();
+          if (now - state.lastFlushTs >= 16 && state.pendingPoints.length > 0) {
+            wsSend({ t: 'sp', id: state.activeLocalStroke.id, pts: state.pendingPoints });
+            state.pendingPoints = [];
+            state.lastFlushTs = now;
+          }
         }
       }
       return;
@@ -2861,30 +3293,59 @@ header("Pragma: no-cache");
     state.draggingMode = null;
 
     if (mode === 'draw' && state.activeLocalStroke) {
-      if (state.pendingPoints.length > 0) {
-        wsSend({ t: 'sp', id: state.activeLocalStroke.id, pts: state.pendingPoints });
-        state.pendingPoints = [];
-      }
-      wsSend({ t: 's1', id: state.activeLocalStroke.id });
-      state.items.push(state.activeLocalStroke);
+      const finished = state.activeLocalStroke;
       state.activeLocalStroke = null;
+      pushLocalUndo();
+      state.items.push(finished);
+      if (state.liveSync) {
+        if (state.pendingPoints.length > 0) {
+          wsSend({ t: 'sp', id: finished.id, pts: state.pendingPoints });
+          state.pendingPoints = [];
+        }
+        wsSend({ t: 's1', id: finished.id });
+      } else {
+        state.pendingPoints = [];
+        queueDeferredAdd(finished);
+      }
       state.needsRedraw = true;
+      evaluateAssWriteAfterStroke(finished);
     } else if (mode === 'shape' && state.draftShape) {
       const sh = state.draftShape;
       state.draftShape = null;
       if (Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1) > 4) {
+        pushLocalUndo();
         state.items.push(sh);
-        wsSend({ t: 'add', board_id: state.activeBoardId, item: sh });
+        if (state.liveSync) {
+          wsSend({ t: 'add', board_id: state.activeBoardId, item: sh });
+        } else {
+          queueDeferredAdd(sh);
+        }
       }
       state.needsRedraw = true;
     } else if (mode === 'erase' && state.erasedIdsThisSweep.size > 0) {
-      wsSend({ t: 'del', board_id: state.activeBoardId, ids: Array.from(state.erasedIdsThisSweep) });
+      const rmIds = Array.from(state.erasedIdsThisSweep);
+      if (state.liveSync) {
+        wsSend({ t: 'del', board_id: state.activeBoardId, ids: rmIds });
+      } else {
+        queueDeferredDelete(rmIds);
+      }
       state.erasedIdsThisSweep.clear();
     } else if (mode === 'frame-move' || mode === 'frame-resize') {
-      wsSend({ t: 'frame', board_id: state.activeBoardId, frame: state.frame });
+      if (state.liveSync) {
+        wsSend({ t: 'frame', board_id: state.activeBoardId, frame: state.frame });
+      } else {
+        state.deferredFrameDirty = true;
+        scheduleDeferredSync();
+      }
     } else if (mode === 'item-move' && state.selectedItemId) {
       const it = state.items.find(x => x.id === state.selectedItemId);
-      if (it) wsSend({ t: 'upd', board_id: state.activeBoardId, item: it });
+      if (it) {
+        if (state.liveSync) {
+          wsSend({ t: 'upd', board_id: state.activeBoardId, item: it });
+        } else {
+          queueDeferredAdd(it);
+        }
+      }
     }
   }
   canvas.addEventListener('pointerup', finishPointer);
@@ -2892,6 +3353,12 @@ header("Pragma: no-cache");
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
+    cancelAssWriteDwell();
+    // Detect quick manual scroll-up right after assWrite scrolled down (telemetry override ratio!)
+    if (e.deltaY < 0 && state.assWrite.lastScrollAt > 0 && (performance.now() - state.assWrite.lastScrollAt) < 3000) {
+      state.assWrite.telemetry.manual_overrides += 1;
+      state.assWrite.lastScrollAt = 0;
+    }
     if (state.zoomLocked) {
       // Smooth pan-only scrolling when Zoom Lock is ON!
       state.cam.x += e.deltaX / state.cam.z;
@@ -3003,23 +3470,85 @@ header("Pragma: no-cache");
     });
   });
 
-  document.getElementById('undoBtn').onclick = () => { if (guardPcWrite()) wsSend({ t: 'undo', board_id: state.activeBoardId }); };
-  document.getElementById('redoBtn').onclick = () => { if (guardPcWrite()) wsSend({ t: 'redo', board_id: state.activeBoardId }); };
+  function triggerUndo() {
+    flushDeferredSync('undo');
+    if (state.connected) {
+      wsSend({ t: 'undo', board_id: state.activeBoardId });
+    } else if (state.localUndoStack.length > 0) {
+      state.localRedoStack.push(JSON.parse(JSON.stringify(state.items)));
+      state.items = state.localUndoStack.pop();
+      state.needsRedraw = true;
+    }
+  }
+  function triggerRedo() {
+    flushDeferredSync('redo');
+    if (state.connected) {
+      wsSend({ t: 'redo', board_id: state.activeBoardId });
+    } else if (state.localRedoStack.length > 0) {
+      state.localUndoStack.push(JSON.parse(JSON.stringify(state.items)));
+      state.items = state.localRedoStack.pop();
+      state.needsRedraw = true;
+    }
+  }
+
+  document.getElementById('undoBtn').onclick = triggerUndo;
+  document.getElementById('redoBtn').onclick = triggerRedo;
   document.getElementById('clearBtn').onclick = () => {
-    if (!guardPcWrite()) return;
+    warnIfRiskyOnce();
     if (state.items.length === 0 || confirm('Clear all drawings on this diary page?')) {
+      pushLocalUndo();
+      state.deferredAdded.clear();
+      state.deferredDeleted.clear();
+      state.items = [];
       wsSend({ t: 'clear', board_id: state.activeBoardId });
+      updateSyncUi();
+      state.needsRedraw = true;
+    }
+  };
+
+  document.getElementById('syncNowBtn').onclick = () => flushDeferredSync('manual');
+  document.getElementById('liveSyncBtn').onclick = () => {
+    state.liveSync = !state.liveSync;
+    if (state.liveSync) flushDeferredSync('live_on');
+    updateSyncUi();
+    showToast(state.liveSync
+      ? '⚡ Live Sync ON — real-time ink projection active'
+      : '✓ Deferred Sync ON — fast local writing with calm batch sync');
+  };
+
+  document.getElementById('assWriteToggleBtn').onclick = () => {
+    state.assWrite.config.enabled = !state.assWrite.config.enabled;
+    if (!state.assWrite.config.enabled) cancelAssWriteDwell();
+    try { localStorage.setItem('mboard_asswrite_cfg_v1', JSON.stringify(state.assWrite.config)); } catch (_) {}
+    updateAssWriteBtn();
+    showToast(state.assWrite.config.enabled
+      ? '✦ assWrite ON — auto-scrolls smoothly when writing near bottom'
+      : '✦ assWrite paused');
+  };
+  document.getElementById('assWriteUndoBtn').onclick = () => {
+    document.getElementById('assWriteChip').classList.remove('show');
+    if (state.assWrite.lastScrollDelta > 0) {
+      const back = -state.assWrite.lastScrollDelta;
+      state.assWrite.lastScrollDelta = 0;
+      state.assWrite.lastScrollAt = 0;
+      state.assWrite.telemetry.undos += 1;
+      smoothGlideCamY(back);
     }
   };
 
   document.getElementById('boardSelect').onchange = (e) => {
+    flushDeferredSync('switch');
     const id = e.target.value;
+    state.localUndoStack = [];
+    state.localRedoStack = [];
+    state.riskyToastShownForBoard = null;
     wsSend({ t: 'board_switch', board_id: id });
     history.replaceState(null, '', '#board=' + encodeURIComponent(id));
   };
   document.getElementById('newBoardBtn').onclick = () => {
     const title = prompt('New diary page name:', `Diary Page ${state.boards.length + 1}`);
     if (title !== null) {
+      flushDeferredSync('new_board');
       const margins = computePcCreationMargins();
       wsSend({
         t: 'board_create',
@@ -3032,19 +3561,18 @@ header("Pragma: no-cache");
     }
   };
   document.getElementById('renameBoardBtn').onclick = () => {
-    if (!guardPcWrite()) return;
+    warnIfRiskyOnce();
     const cur = state.boards.find(b => b.id === state.activeBoardId);
     const title = prompt('Rename page:', cur?.title || 'Diary Page');
     if (title && title.trim()) wsSend({ t: 'board_rename', board_id: state.activeBoardId, title: title.trim() });
   };
   document.getElementById('deleteBoardBtn').onclick = () => {
-    if (!guardPcWrite()) return;
     if (state.boards.length <= 1) { alert('Keep at least one diary page.'); return; }
     if (confirm('Delete this diary page permanently?')) wsSend({ t: 'board_delete', board_id: state.activeBoardId });
   };
 
   document.getElementById('paperStyleBtn').onclick = () => {
-    if (!guardPcWrite()) return;
+    warnIfRiskyOnce();
     const order = ['diary', 'grid', 'blank'];
     const next = order[(order.indexOf(state.paperStyle) + 1) % order.length];
     wsSend({ t: 'paper_style', board_id: state.activeBoardId, style: next });
@@ -3052,8 +3580,149 @@ header("Pragma: no-cache");
 
   document.getElementById('exportPdfBtn').onclick = () => {
     if (!state.activeBoardId) return;
+    flushDeferredSync('export');
     showToast('Building Zwanane-style A4 Vector PDF...');
-    window.location.href = `/mboard/export_pdf.php?board_id=${encodeURIComponent(state.activeBoardId)}`;
+    setTimeout(() => {
+      window.location.href = `/mboard/export_pdf.php?board_id=${encodeURIComponent(state.activeBoardId)}`;
+    }, 120);
+  };
+
+  // ── ASSREAD DRAFTS MAILBOX MODAL CONTROLLER ──
+  async function refreshDraftsBadge() {
+    try {
+      const r = await fetch('/mboard/read_api.php?action=drafts', { cache: 'no-store' });
+      const d = await r.json();
+      if (!d || !d.ok) return;
+      state.drafts = d.drafts || [];
+      state.draftCounts = d.counts || { draft: 0, redo_requested: 0, approved: 0 };
+      const waiting = (state.draftCounts.draft || 0) + (state.draftCounts.redo_requested || 0);
+      const lbl = waiting > 0 ? `📬 Drafts (${waiting})` : '📬 Drafts';
+      const b1 = document.getElementById('dashDraftsBtn');
+      const b2 = document.getElementById('boardDraftsBtn');
+      if (b1) b1.textContent = lbl;
+      if (b2) b2.textContent = lbl;
+    } catch (_) {}
+  }
+
+  function renderDraftsModal() {
+    const sb = document.getElementById('draftsListSidebar');
+    const sub = document.getElementById('draftsSummarySub');
+    if (!sb) return;
+    const c = state.draftCounts || {};
+    sub.textContent = `${c.draft || 0} draft(s) waiting review • ${c.redo_requested || 0} redo queued • ${c.approved || 0} live in iLearn Bridge`;
+
+    if (!state.drafts.length) {
+      sb.innerHTML = `<div style="padding:16px;text-align:center;color:var(--ink-soft);font-size:0.8rem;">No board drafts yet.<br/><br/>Click <strong>▶ Read Next Board</strong> above to run assRead now, or let MCR Core's passive drip transcribe your boards automatically.</div>`;
+      return;
+    }
+    if (!state.selectedDraftId || !state.drafts.some(x => x.board_id === state.selectedDraftId)) {
+      state.selectedDraftId = state.drafts[0].board_id;
+    }
+    sb.innerHTML = state.drafts.map(dr => {
+      const st = dr.status === 'approved' ? '✅ In iLearn' : (dr.status === 'redo_requested' ? '🔄 Redo Queued' : '📬 Draft');
+      const act = dr.board_id === state.selectedDraftId ? 'active' : '';
+      return `
+        <div class="draft-list-item ${act}" data-draft-id="${esc(dr.board_id)}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <strong style="font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(dr.board_title)}</strong>
+            <span style="font-size:0.68rem;font-weight:800;white-space:nowrap;">${st}</span>
+          </div>
+          <div style="font-size:0.7rem;color:var(--ink-soft);">
+            ${esc(dr.course_tag || 'mBoard Notes')} • ${dr.diagram_count || 0} diag${dr.stale ? ' • ⚠ Edited' : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+    sb.querySelectorAll('[data-draft-id]').forEach(el => {
+      el.onclick = () => {
+        state.selectedDraftId = el.dataset.draftId;
+        renderDraftsModal();
+      };
+    });
+
+    const cur = state.drafts.find(x => x.board_id === state.selectedDraftId);
+    const pane = document.getElementById('draftEditorPane');
+    if (!cur || !pane) return;
+    pane.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:0.96rem;color:var(--ink);">${esc(cur.board_title)}</strong>
+          <div style="font-size:0.72rem;color:var(--ink-soft);">
+            v${cur.board_version} • ${cur.tile_count || 1} tile(s) • ${cur.diagram_count || 0} diagram(s) • Model: ${esc(cur.model_used || 'offline')}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label style="font-size:0.74rem;font-weight:700;color:var(--ink-soft);">Course Tag:</label>
+          <input id="draftCourseTagInput" class="search-input" style="width:140px;padding:5px 9px;" placeholder="e.g. SCS 2203" value="${esc(cur.course_tag || '')}" />
+          <button type="button" class="btn sm" id="draftJumpBoardBtn">Open Board ↗</button>
+        </div>
+      </div>
+      ${cur.redo_comment ? `<div style="padding:7px 11px;border-radius:10px;background:rgba(220,38,38,0.08);border:1px solid rgba(220,38,38,0.28);font-size:0.76rem;color:#991b1b;">🔄 Redo requested: ${esc(cur.redo_comment)}</div>` : ''}
+      <textarea id="draftMarkdownEditor" class="draft-md-area" spellcheck="false">${esc(cur.draft_markdown || cur.approved_markdown || '')}</textarea>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button type="button" class="btn sm" id="draftSaveBtn">💾 Save Draft</button>
+          <button type="button" class="btn sm emerald" id="draftApproveBtn">✅ Approve &amp; Publish to iLearn</button>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:1;justify-content:flex-end;">
+          <input id="draftRedoCommentInput" class="search-input" style="flex:1;min-width:170px;max-width:300px;padding:5px 9px;" placeholder="Comment for Do-Over (what did assRead miss?)..." />
+          <button type="button" class="btn sm danger" id="draftRedoBtn">🔄 Request Do-Over</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('draftJumpBoardBtn').onclick = () => {
+      document.getElementById('draftsModalBg').classList.remove('open');
+      enterBoardView(cur.board_id);
+    };
+    document.getElementById('draftSaveBtn').onclick = async () => {
+      const md = document.getElementById('draftMarkdownEditor').value;
+      const tag = document.getElementById('draftCourseTagInput').value.trim();
+      const res = await fetch('/mboard/read_api.php?action=save_draft', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ board_id: cur.board_id, markdown: md, course_tag: tag }),
+      }).then(r => r.json());
+      showToast(res.ok ? '💾 Draft saved' : (res.error || 'Save failed'));
+      await openDraftsModal(false);
+    };
+    document.getElementById('draftApproveBtn').onclick = async () => {
+      const md = document.getElementById('draftMarkdownEditor').value;
+      const tag = document.getElementById('draftCourseTagInput').value.trim();
+      const res = await fetch('/mboard/read_api.php?action=approve', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ board_id: cur.board_id, markdown: md, course_tag: tag }),
+      }).then(r => r.json());
+      showToast(res.ok ? '✅ Published to iLearn Bridge!' : (res.error || 'Approve failed'));
+      await openDraftsModal(false);
+    };
+    document.getElementById('draftRedoBtn').onclick = async () => {
+      const comment = document.getElementById('draftRedoCommentInput').value.trim();
+      const runNow = confirm('Queue Do-Over AND run assRead immediately? (Cancel = queue for next passive drip)');
+      showToast(runNow ? '🔄 Re-reading board with your comment...' : '🔄 Queued for next assRead drip');
+      const res = await fetch('/mboard/read_api.php?action=request_redo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ board_id: cur.board_id, comment, run_now: runNow }),
+      }).then(r => r.json());
+      showToast(res.ok ? (runNow ? '✓ Fresh draft ready!' : '✓ Do-Over queued') : (res.error || 'Redo failed'));
+      await openDraftsModal(false);
+    };
+  }
+
+  async function openDraftsModal(show = true) {
+    if (show) document.getElementById('draftsModalBg').classList.add('open');
+    await refreshDraftsBadge();
+    renderDraftsModal();
+  }
+  document.getElementById('dashDraftsBtn').onclick = () => openDraftsModal(true);
+  document.getElementById('boardDraftsBtn').onclick = () => openDraftsModal(true);
+  document.getElementById('draftsRefreshBtn').onclick = () => openDraftsModal(false);
+  document.getElementById('draftsCloseBtn').onclick = () => document.getElementById('draftsModalBg').classList.remove('open');
+  document.getElementById('draftsModalBg').onclick = (e) => { if (e.target.id === 'draftsModalBg') e.target.classList.remove('open'); };
+  document.getElementById('draftsRunAssReadBtn').onclick = async () => {
+    showToast('⏳ assRead slicing & reading next changed board...');
+    const res = await fetch('/mboard/read_api.php?action=trigger_assread', { method: 'POST' }).then(r => r.json()).catch(() => null);
+    showToast(res && res.ok ? (res.summary || '✓ assRead finished') : ((res && res.error) || 'MCR Core offline'));
+    await openDraftsModal(false);
   };
 
   // Mobile Reviews Modal Viewer on PC
@@ -3162,6 +3831,14 @@ header("Pragma: no-cache");
       : '🔓 Zoom unlocked');
   };
   document.getElementById('fitMarginsBtn').onclick = () => {
+    if (state.zoomLocked) {
+      // Respect Zoom Lock: center horizontally between Red Margins without altering zoom!
+      const midX = (state.marginLeft + state.marginRight) * 0.5;
+      state.cam.x = midX - (window.innerWidth / (2 * state.cam.z));
+      state.needsRedraw = true;
+      showToast('Centered horizontally on Red Margins (Zoom Locked)');
+      return;
+    }
     const span = Math.max(240, (state.marginRight - state.marginLeft) + 48);
     const z = Math.max(0.25, Math.min(3.5, window.innerWidth / span));
     state.cam.z = z;
@@ -3198,25 +3875,33 @@ header("Pragma: no-cache");
     a.click();
   };
 
-  // Keyboard shortcuts (active only when inside Board View)
+  // Keyboard shortcuts (active only when inside Board View & not typing in inputs/modals)
   window.addEventListener('keydown', (e) => {
     if (state.view !== 'board') return;
-    if (document.activeElement === textEl || document.activeElement.tagName === 'INPUT') return;
+    const tag = (document.activeElement?.tagName || '').toUpperCase();
+    if (document.activeElement === textEl || tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.code === 'Space') { state.spaceHeld = true; return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      wsSend({ t: e.shiftKey ? 'redo' : 'undo', board_id: state.activeBoardId });
+      if (e.shiftKey) triggerRedo(); else triggerUndo();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
       e.preventDefault();
-      wsSend({ t: 'redo', board_id: state.activeBoardId });
+      triggerRedo();
       return;
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedItemId) {
-      wsSend({ t: 'del', board_id: state.activeBoardId, ids: [state.selectedItemId] });
-      state.items = state.items.filter(it => it.id !== state.selectedItemId);
+      e.preventDefault();
+      pushLocalUndo();
+      const delId = state.selectedItemId;
+      state.items = state.items.filter(it => it.id !== delId);
       state.selectedItemId = null;
+      if (state.liveSync) {
+        wsSend({ t: 'del', board_id: state.activeBoardId, ids: [delId] });
+      } else {
+        queueDeferredDelete([delId]);
+      }
       state.needsRedraw = true;
       return;
     }
