@@ -3939,36 +3939,63 @@ header("Pragma: no-cache");
       document.getElementById('draftsModalBg').classList.remove('open');
       enterBoardView(cur.board_id);
     };
-    document.getElementById('draftSaveBtn').onclick = async () => {
-      const md = document.getElementById('draftMarkdownEditor').value;
-      const tag = document.getElementById('draftCourseTagInput').value.trim();
-      const res = await fetch('/mboard/read_api.php?action=save_draft', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ board_id: cur.board_id, markdown: md, course_tag: tag }),
-      }).then(r => r.json());
-      showToast(res.ok ? '💾 Draft saved' : (res.error || 'Save failed'));
-      await openDraftsModal(false);
+    document.getElementById('draftSaveBtn').onclick = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const md = document.getElementById('draftMarkdownEditor').value;
+        const tag = document.getElementById('draftCourseTagInput').value.trim();
+        const r = await fetch('/mboard/read_api.php?action=save_draft', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ board_id: cur.board_id, markdown: md, course_tag: tag }),
+        });
+        const res = await r.json();
+        showToast(res.ok ? '💾 Draft saved' : (res.error || 'Save failed'));
+        await openDraftsModal(false);
+      } catch (err) {
+        showToast('⚠ Save error: ' + (err.message || err));
+      } finally {
+        btn.disabled = false;
+      }
     };
-    document.getElementById('draftApproveBtn').onclick = async () => {
-      const md = document.getElementById('draftMarkdownEditor').value;
-      const tag = document.getElementById('draftCourseTagInput').value.trim();
-      const res = await fetch('/mboard/read_api.php?action=approve', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ board_id: cur.board_id, markdown: md, course_tag: tag }),
-      }).then(r => r.json());
-      showToast(res.ok ? '✅ Published to iLearn Bridge!' : (res.error || 'Approve failed'));
-      await openDraftsModal(false);
+    document.getElementById('draftApproveBtn').onclick = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = '⏳ Publishing...';
+      try {
+        const md = document.getElementById('draftMarkdownEditor').value;
+        const tag = document.getElementById('draftCourseTagInput').value.trim();
+        const r = await fetch('/mboard/read_api.php?action=approve', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ board_id: cur.board_id, markdown: md, course_tag: tag }),
+        });
+        const res = await r.json();
+        showToast(res.ok ? '✅ Published to iLearn Bridge!' : (res.error || 'Approve failed'));
+        await openDraftsModal(false);
+      } catch (err) {
+        showToast('⚠ Approve error: ' + (err.message || err));
+        btn.disabled = false;
+        btn.textContent = '✅ Approve & Publish to iLearn';
+      }
     };
-    document.getElementById('draftRedoBtn').onclick = async () => {
+    document.getElementById('draftRedoBtn').onclick = async (e) => {
+      const btn = e.currentTarget;
       const comment = document.getElementById('draftRedoCommentInput').value.trim();
       const runNow = confirm('Queue Do-Over AND run assRead immediately? (Cancel = queue for next passive drip)');
+      btn.disabled = true;
       showToast(runNow ? '🔄 Re-reading board with your comment...' : '🔄 Queued for next assRead drip');
-      const res = await fetch('/mboard/read_api.php?action=request_redo', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ board_id: cur.board_id, comment, run_now: runNow }),
-      }).then(r => r.json());
-      showToast(res.ok ? (runNow ? '✓ Fresh draft ready!' : '✓ Do-Over queued') : (res.error || 'Redo failed'));
-      await openDraftsModal(false);
+      try {
+        const r = await fetch('/mboard/read_api.php?action=request_redo', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ board_id: cur.board_id, comment, run_now: runNow }),
+        });
+        const res = await r.json();
+        showToast(res.ok ? (runNow ? '✓ Fresh draft ready!' : '✓ Do-Over queued') : (res.error || 'Redo failed'));
+        await openDraftsModal(false);
+      } catch (err) {
+        showToast('⚠ Redo error: ' + (err.message || err));
+        btn.disabled = false;
+      }
     };
   }
 

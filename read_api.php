@@ -95,6 +95,7 @@ function syncPublishedReadsIndex(PDO $pdo, string $pubDir): array {
         @chmod($mdPath, 0666);
 
         $plain = trim(preg_replace('/\s+/', ' ', strip_tags(preg_replace('/[#*`>_~-]+/', ' ', $md))));
+        $snippet = function_exists('mb_substr') ? mb_substr($plain, 0, 220) : substr($plain, 0, 220);
         $notes[$bid] = [
             'id'            => $bid,
             'title'         => (string)$r['board_title'],
@@ -105,7 +106,7 @@ function syncPublishedReadsIndex(PDO $pdo, string $pubDir): array {
             'diagram_count' => (int)$r['diagram_count'],
             'size'          => strlen($md),
             'word_count'    => str_word_count($plain),
-            'snippet'       => mb_substr($plain, 0, 220),
+            'snippet'       => $snippet,
             'updated_at'    => (string)($r['approved_at'] ?: $r['updated_at']),
             'board_url'     => '/mboard/#board=' . rawurlencode($bid),
         ];
