@@ -1289,8 +1289,144 @@ header("Pragma: no-cache");
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+  /* ── CLEAN POPOVER & DROPDOWN MENUS (DECLUTTERED DIARY GLASS) ── */
+  .menu-pop {
+    position: fixed;
+    z-index: 65;
+    min-width: 210px;
+    padding: 6px;
+    background: #FFFDF8;
+    border: 1px solid var(--border-strong);
+    border-radius: 15px;
+    box-shadow: 0 16px 38px rgba(27, 36, 50, 0.18);
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .menu-pop.open { display: flex; }
+  .menu-lbl {
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--ink-muted);
+    padding: 6px 10px 3px;
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 650;
+    font-family: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .menu-item:hover { background: rgba(27, 36, 50, 0.06); }
+  .menu-item.danger { color: var(--rose); }
+  .menu-item.danger:hover { background: rgba(220, 38, 38, 0.09); }
+  .menu-item.active { background: var(--accent-soft); color: var(--accent); }
+  .menu-sep { height: 1px; background: var(--border); margin: 4px 6px; }
+  .menu-tag {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(27, 36, 50, 0.07);
+    color: var(--ink-soft);
+  }
+  .menu-tag.on { background: var(--emerald-soft); color: var(--emerald); }
+
+  .dock-popover {
+    position: fixed;
+    bottom: 74px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 65;
+    padding: 10px 12px;
+    background: #FFFDF8;
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    box-shadow: 0 16px 38px rgba(27, 36, 50, 0.18);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .dock-popover.open { display: flex; }
+  .shape-grid {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .ink-pop-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-btn.has-caret {
+    width: auto;
+    padding: 0 9px;
+    gap: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+  .caret-tiny {
+    font-size: 0.62rem;
+    opacity: 0.65;
+  }
+  .ink-more-btn {
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.8);
+    color: var(--ink-soft);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-size: 0.72rem;
+    font-weight: 800;
+    flex-shrink: 0;
+    transition: all 0.14s;
+  }
+  .ink-more-btn:hover { background: #fff; border-color: var(--border-strong); color: var(--ink); }
+  .ink-more-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(27, 36, 50, 0.25);
+  }
+  .sync-pending-chip {
+    display: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #D97706;
+    color: #fff;
+    font-size: 0.67rem;
+    font-weight: 800;
+  }
+  .sync-pending-chip.show { display: inline-flex; }
+
+  @media (max-width: 720px) {
+    .zoom-pill { bottom: 72px; right: 12px; }
+    .hide-sm { display: none !important; }
+    .dash-action-row { grid-template-columns: 1fr; }
+    #mboardLoader::before { left: 26px; }
+  }
   @media (max-width: 900px) {
-    .zoom-pill { display: none; }
     .hide-sm { display: none !important; }
     .dash-action-row { grid-template-columns: 1fr; }
     #mboardLoader::before { left: 26px; }
@@ -1345,13 +1481,19 @@ header("Pragma: no-cache");
         <span class="status-dot" id="dashPhoneDot"></span>
         <span id="dashPhoneLbl">Connecting Relay...</span>
       </button>
-      <button type="button" class="btn sm" id="dashRefreshBtn" title="Refresh LAN IP, QR &amp; ARP keep-alive">↻ Refresh IP</button>
       <button type="button" class="btn sm accent" id="dashDraftsBtn" title="Review assRead board transcripts before publishing to iLearn">📬 Drafts</button>
-      <button type="button" class="btn sm" id="dashReviewsBtn" title="View synced mobile app reviews">⭐ Reviews</button>
-      <a href="/mboard/download_apk.php" class="btn sm emerald" title="Download mBoard Pad Android APK">📱 Pad APK</a>
-      <a href="/" class="btn sm">← Gateway</a>
+      <button type="button" class="btn sm" id="dashMoreBtn" title="More mBoard tools &amp; navigation">⋯ More</button>
     </div>
   </header>
+
+  <!-- ── LANDING DASH MORE DROPDOWN ── -->
+  <div class="menu-pop" id="dashMorePop" style="top:58px;right:20px;">
+    <button type="button" class="menu-item" id="dashRefreshBtn"><span>↻ Refresh LAN IP &amp; QR</span></button>
+    <button type="button" class="menu-item" id="dashReviewsBtn"><span>⭐ Mobile Reviews</span></button>
+    <a href="/mboard/download_apk.php" class="menu-item"><span>📱 Download Pad APK</span><span class="menu-tag on">APK</span></a>
+    <div class="menu-sep"></div>
+    <a href="/" class="menu-item"><span>← Return to Gateway</span></a>
+  </div>
 
   <main class="dash-wrap">
     <!-- Centered Master Pi-style Hero -->
@@ -1474,35 +1616,41 @@ header("Pragma: no-cache");
       </div>
       <select id="boardSelect" class="board-select" title="Switch diary page"></select>
       <button type="button" class="btn icon-only" id="newBoardBtn" title="New diary page">＋</button>
-      <button type="button" class="btn icon-only hide-sm" id="renameBoardBtn" title="Rename current page">✎</button>
-      <button type="button" class="btn icon-only hide-sm" id="deleteBoardBtn" title="Delete current page">🗑</button>
+      <button type="button" class="btn icon-only" id="pageMenuBtn" title="Page options (Rename, Paper Ruling, Clear, Delete)">⋯</button>
     </div>
 
     <div class="top-pill">
-      <div class="phone-status" id="phoneStatusBtn" title="Phone wireless slate QR &amp; LAN status">
+      <div class="phone-status" id="phoneStatusBtn" title="Sync status, Live Sync toggle, Phone QR &amp; Frame">
         <span class="status-dot"></span>
         <span id="phoneStatusLabel">Connecting...</span>
+        <span class="sync-pending-chip" id="syncPendingChip">0</span>
       </div>
-      <button type="button" class="btn sm" id="syncNowBtn" title="Sync buffered edits with Gateway &amp; Phone now">↻ Sync</button>
-      <button type="button" class="btn sm" id="liveSyncBtn" title="Toggle instant live stroke projection (OFF = fast deferred batch sync)">⚡ Live: OFF</button>
-      <button type="button" class="btn sm accent hide-sm" id="boardDraftsBtn" title="Open assRead Drafts Mailbox -> iLearn Bridge">📬 Drafts</button>
-      <button type="button" class="btn hide-sm" id="paperStyleBtn" title="Switch paper ruling: Diary Lines / Graph Grid / Blank">
-        📖 Diary Lines
-      </button>
-      <button type="button" class="btn hide-sm" id="centerFrameBtn" title="Bring the Phone Writing Frame into current view">
-        ⊞ Frame Here
-      </button>
-      <button type="button" class="btn accent" id="exportPdfBtn" title="Export full board as print-ready multi-page A4 PDF">
-        📄 Export PDF
-      </button>
-      <button type="button" class="btn hide-sm" id="exportPngBtn" title="Save current viewport as PNG">
-        ↓ PNG
-      </button>
-      <a href="/mboard/download_apk.php" class="btn emerald hide-sm" title="Download mBoard Pad Android APK">
-        📱 Pad APK
-      </a>
-      <a href="/" class="btn hide-sm">Gateway</a>
+      <button type="button" class="btn sm accent" id="boardDraftsBtn" title="Open assRead Drafts Mailbox → iLearn Bridge">📬 Drafts</button>
+      <button type="button" class="btn sm" id="studioMenuBtn" title="Export PDF/PNG, assWrite, Reviews &amp; Gateway">☰ Menu</button>
     </div>
+  </div>
+
+  <!-- ── LEFT PAGE ACTIONS DROPDOWN ── -->
+  <div class="menu-pop" id="pageMenuPop" style="top:64px;left:18px;">
+    <div class="menu-lbl">Current Page</div>
+    <button type="button" class="menu-item" id="renameBoardBtn"><span>✎ Rename Page</span></button>
+    <button type="button" class="menu-item" id="paperStyleBtn"><span>📖 Paper Ruling</span><span class="menu-tag" id="paperStyleTag">Diary</span></button>
+    <div class="menu-sep"></div>
+    <button type="button" class="menu-item danger" id="clearBtn"><span>✦ Clear All Ink</span></button>
+    <button type="button" class="menu-item danger" id="deleteBoardBtn"><span>🗑 Delete Page</span></button>
+  </div>
+
+  <!-- ── RIGHT STUDIO MENU DROPDOWN ── -->
+  <div class="menu-pop" id="studioMenuPop" style="top:64px;right:18px;">
+    <div class="menu-lbl">Export</div>
+    <button type="button" class="menu-item" id="exportPdfBtn"><span>📄 Export Multi-Page PDF</span><span class="menu-tag">A4</span></button>
+    <button type="button" class="menu-item" id="exportPngBtn"><span>🖼 Save Viewport PNG</span></button>
+    <div class="menu-sep"></div>
+    <div class="menu-lbl">Assist &amp; Studio</div>
+    <button type="button" class="menu-item" id="menuAssWriteBtn"><span>✦ assWrite Auto-Scroll</span><span class="menu-tag on" id="menuAssWriteTag">ON</span></button>
+    <button type="button" class="menu-item" id="boardReviewsBtn"><span>⭐ Mobile Reviews</span></button>
+    <div class="menu-sep"></div>
+    <a href="/" class="menu-item"><span>← Return to Gateway</span></a>
   </div>
 
   <!-- ── NON-BLOCKING CONFLICT WARNING BANNER (MOBILE BOARD OFFLINE) ── -->
@@ -1516,8 +1664,12 @@ header("Pragma: no-cache");
     <button type="button" id="assWriteUndoBtn">Undo</button>
   </div>
 
-  <!-- ── PHONE PAIR / LIVE QR POPOVER ── -->
+  <!-- ── PHONE PAIR, SYNC & FRAME POPOVER ── -->
   <div class="popover" id="phonePopover">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);">
+      <button type="button" class="btn sm" id="syncNowBtn" style="flex:1;" title="Flush buffered edits now">✓ Synced</button>
+      <button type="button" class="btn sm" id="liveSyncBtn" style="flex:1;" title="Toggle instant real-time stroke streaming">⚡ Live: OFF</button>
+    </div>
     <h4>📱 Scan QR to Link Phone Slate</h4>
     <p>Scan with <strong>mBoard APK</strong> on the same Wi-Fi — auto-wakes the relay and streams ink in milliseconds.</p>
     <div class="popover-qr-row">
@@ -1532,53 +1684,94 @@ header("Pragma: no-cache");
         </div>
       </div>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border);">
-      <button type="button" class="btn sm active" id="toggleFrameVisBtn">Hide Phone Frame</button>
-      <button type="button" class="btn sm" id="resetFrameBtn">Reset Frame</button>
-      <a href="/mboard/download_apk.php" class="btn sm emerald">⬇ Pad APK</a>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border);">
+      <button type="button" class="btn sm" id="centerFrameBtn" title="Bring Phone Frame to center">⊞ Frame Here</button>
+      <button type="button" class="btn sm active" id="toggleFrameVisBtn">Hide Frame</button>
+      <button type="button" class="btn sm" id="resetFrameBtn">Reset</button>
+      <a href="/mboard/download_apk.php" class="btn sm emerald">⬇ APK</a>
     </div>
   </div>
 
-  <!-- ── BOTTOM FLOATING TOOL DOCK ── -->
+  <!-- ── BOTTOM FLOATING WRITING DOCK (WRITING-FIRST, ZERO OVERCROWDING) ── -->
   <div class="dock" id="toolDock">
     <button type="button" class="tool-btn" data-tool="select" title="Select / Pan / Move Phone Frame (V)">↖</button>
     <button type="button" class="tool-btn active" data-tool="pen" title="Fountain Pen (P)">✒</button>
     <button type="button" class="tool-btn" data-tool="highlighter" title="Highlighter (H)">🖍</button>
-    <button type="button" class="tool-btn" data-tool="text" title="Type Text on Lines (T)">T</button>
-    <button type="button" class="tool-btn" data-tool="sticky" title="Sticky Note (S)">🗒</button>
-    <div class="dock-sep"></div>
-    <button type="button" class="tool-btn" data-tool="arrow" title="Arrow (A)">↗</button>
-    <button type="button" class="tool-btn" data-tool="line" title="Line (L)">╱</button>
-    <button type="button" class="tool-btn" data-tool="rect" title="Rectangle (R)">▭</button>
-    <button type="button" class="tool-btn" data-tool="ellipse" title="Circle / Ellipse (O)">◯</button>
-    <button type="button" class="tool-btn" data-tool="diamond" title="Decision Diamond (D)">◇</button>
     <button type="button" class="tool-btn" data-tool="eraser" title="Eraser (E)">⌫</button>
+    <div class="dock-sep"></div>
+    <button type="button" class="tool-btn has-caret" id="insertToolBtn" title="Insert Text (T) or Sticky Note (S)"><span id="insertToolIcon">T</span><span class="caret-tiny">▾</span></button>
+    <button type="button" class="tool-btn has-caret" id="shapesToolBtn" title="Shapes (Arrow, Line, Rect, Ellipse, Diamond)"><span id="shapesToolIcon">▭</span><span class="caret-tiny">▾</span></button>
     <div class="dock-sep"></div>
     <div class="color-dot active" data-color="#1B2432" style="background:#1B2432" title="Midnight Ink"></div>
     <div class="color-dot" data-color="#1D4ED8" style="background:#1D4ED8" title="Royal Blue Ink"></div>
     <div class="color-dot" data-color="#DC2626" style="background:#DC2626" title="Margin Red"></div>
-    <div class="color-dot" data-color="#059669" style="background:#059669" title="Forest Green"></div>
-    <div class="color-dot" data-color="#7C3AED" style="background:#7C3AED" title="Plum Violet"></div>
-    <div class="color-dot" data-color="#D97706" style="background:#D97706" title="Ochre Gold"></div>
-    <div class="dock-sep"></div>
-    <button type="button" class="size-btn" data-size="2.0" title="Fine Math Nib"><span style="width:5px;height:5px;"></span></button>
-    <button type="button" class="size-btn active" data-size="3.2" title="Diary Pen"><span style="width:8px;height:8px;"></span></button>
-    <button type="button" class="size-btn" data-size="5.6" title="Bold Marker"><span style="width:12px;height:12px;"></span></button>
+    <button type="button" class="ink-more-btn" id="inkMoreBtn" title="More ink colors &amp; nib sizes">
+      <span class="ink-more-swatch" id="inkMoreSwatch" style="background:#1B2432"></span>
+      <span id="nibSizeTag">M</span>
+      <span class="caret-tiny">▾</span>
+    </button>
     <div class="dock-sep"></div>
     <button type="button" class="tool-btn" id="undoBtn" title="Undo (Ctrl+Z)">↩</button>
     <button type="button" class="tool-btn" id="redoBtn" title="Redo (Ctrl+Y)">↪</button>
-    <button type="button" class="tool-btn" id="clearBtn" title="Clear Page">✦</button>
   </div>
 
-  <!-- ── ZOOM PILL (WITH LOCK CURRENT ZOOM, ASSWRITE & FIT MARGINS) ── -->
+  <!-- ── DOCK POPOVER: INSERT TEXT / STICKY ── -->
+  <div class="dock-popover" id="insertPop">
+    <div class="shape-grid">
+      <button type="button" class="btn sm" data-tool="text">T Type Text</button>
+      <button type="button" class="btn sm" data-tool="sticky">🗒 Sticky Note</button>
+    </div>
+  </div>
+
+  <!-- ── DOCK POPOVER: SHAPES GRID ── -->
+  <div class="dock-popover" id="shapesPop">
+    <div class="shape-grid">
+      <button type="button" class="tool-btn" data-tool="arrow" title="Arrow (A)">↗</button>
+      <button type="button" class="tool-btn" data-tool="line" title="Line (L)">╱</button>
+      <button type="button" class="tool-btn" data-tool="rect" title="Rectangle (R)">▭</button>
+      <button type="button" class="tool-btn" data-tool="ellipse" title="Circle / Ellipse (O)">◯</button>
+      <button type="button" class="tool-btn" data-tool="diamond" title="Decision Diamond (D)">◇</button>
+    </div>
+  </div>
+
+  <!-- ── DOCK POPOVER: FULL INK PALETTE + NIB SIZES ── -->
+  <div class="dock-popover" id="inkPop">
+    <div class="menu-lbl" style="padding:0 2px;">All Diary Inks</div>
+    <div class="ink-pop-row">
+      <div class="color-dot active" data-color="#1B2432" style="background:#1B2432" title="Midnight Ink"></div>
+      <div class="color-dot" data-color="#1D4ED8" style="background:#1D4ED8" title="Royal Blue Ink"></div>
+      <div class="color-dot" data-color="#DC2626" style="background:#DC2626" title="Margin Red"></div>
+      <div class="color-dot" data-color="#059669" style="background:#059669" title="Forest Green"></div>
+      <div class="color-dot" data-color="#7C3AED" style="background:#7C3AED" title="Plum Violet"></div>
+      <div class="color-dot" data-color="#D97706" style="background:#D97706" title="Ochre Gold"></div>
+    </div>
+    <div class="menu-sep" style="margin:2px 0;"></div>
+    <div class="menu-lbl" style="padding:0 2px;">Nib Weight</div>
+    <div class="ink-pop-row">
+      <button type="button" class="size-btn" data-size="2.0" data-lbl="F" title="Fine Math Nib"><span style="width:5px;height:5px;"></span></button>
+      <button type="button" class="size-btn active" data-size="3.2" data-lbl="M" title="Diary Pen"><span style="width:8px;height:8px;"></span></button>
+      <button type="button" class="size-btn" data-size="5.6" data-lbl="B" title="Bold Marker"><span style="width:12px;height:12px;"></span></button>
+    </div>
+  </div>
+
+  <!-- ── BOTTOM-RIGHT COMPACT VIEW PILL (3 CHIPS ONLY) ── -->
   <div class="zoom-pill">
-    <button type="button" class="btn sm asswrite-btn on" id="assWriteToggleBtn" title="assWrite Offline Auto-Scroll Companion (auto-scrolls smoothly when writing reaches bottom of screen)">✦ assWrite</button>
-    <button type="button" class="btn icon-only" id="zoomOutBtn" title="Zoom Out">−</button>
-    <span id="zoomLabel" style="min-width:44px;text-align:center;">100%</span>
-    <button type="button" class="btn icon-only" id="zoomInBtn" title="Zoom In">＋</button>
+    <button type="button" class="btn sm" id="viewPopBtn" title="Zoom controls, Red Margins &amp; assWrite"><span id="zoomLabel">100%</span> <span class="caret-tiny">▾</span></button>
     <button type="button" class="btn icon-only zoom-lock-btn" id="zoomLockBtn" title="Lock Current Zoom (Pan-Only Smooth Writing)">🔓</button>
-    <button type="button" class="btn sm" id="fitMarginsBtn" title="Snap view to Red Margins">Margins</button>
-    <button type="button" class="btn icon-only" id="zoomResetBtn" title="Reset view 1:1">1:1</button>
+    <button type="button" class="btn icon-only asswrite-btn on" id="assWriteQuickBtn" title="Toggle assWrite Offline Auto-Scroll">✦</button>
+  </div>
+
+  <!-- ── BOTTOM-RIGHT VIEW & ASSIST POPOVER ── -->
+  <div class="menu-pop" id="viewPop" style="bottom:68px;right:18px;min-width:215px;">
+    <div class="menu-lbl">Zoom &amp; Canvas</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;padding:4px 6px;">
+      <button type="button" class="btn sm" id="zoomOutBtn" title="Zoom Out">−</button>
+      <button type="button" class="btn sm" id="zoomResetBtn" title="Reset 1:1">1:1</button>
+      <button type="button" class="btn sm" id="zoomInBtn" title="Zoom In">＋</button>
+    </div>
+    <button type="button" class="menu-item" id="fitMarginsBtn"><span>◫ Snap to Red Margins</span></button>
+    <div class="menu-sep"></div>
+    <button type="button" class="menu-item" id="assWriteToggleBtn"><span>✦ assWrite Auto-Scroll</span><span class="menu-tag on" id="viewAssWriteTag">ON</span></button>
   </div>
 
   <textarea id="inlineTextInput" rows="2" placeholder="Write on the line..."></textarea>
@@ -2023,6 +2216,7 @@ header("Pragma: no-cache");
   function updateSyncUi() {
     const syncBtn = document.getElementById('syncNowBtn');
     const liveBtn = document.getElementById('liveSyncBtn');
+    const chip = document.getElementById('syncPendingChip');
     const cnt = deferredPendingCount();
     if (syncBtn) {
       syncBtn.classList.toggle('sync-dirty', cnt > 0);
@@ -2031,6 +2225,10 @@ header("Pragma: no-cache");
     if (liveBtn) {
       liveBtn.classList.toggle('live-on', state.liveSync);
       liveBtn.textContent = state.liveSync ? '⚡ Live: ON' : '⚡ Live: OFF';
+    }
+    if (chip) {
+      chip.classList.toggle('show', cnt > 0);
+      chip.textContent = `↻ ${cnt}`;
     }
   }
 
@@ -2102,12 +2300,41 @@ header("Pragma: no-cache");
   }
 
   function updateAssWriteBtn() {
-    const btn = document.getElementById('assWriteToggleBtn');
-    if (!btn) return;
     const on = !!state.assWrite.config.enabled;
-    btn.classList.toggle('on', on);
-    btn.textContent = on ? '✦ assWrite' : '✦ assWrite OFF';
+    const qBtn = document.getElementById('assWriteQuickBtn');
+    if (qBtn) qBtn.classList.toggle('on', on);
+    for (const tid of ['menuAssWriteTag', 'viewAssWriteTag']) {
+      const el = document.getElementById(tid);
+      if (el) {
+        el.textContent = on ? 'ON' : 'OFF';
+        el.classList.toggle('on', on);
+      }
+    }
   }
+
+  function closeAllPopovers(exceptId = null) {
+    const ids = ['phonePopover', 'pageMenuPop', 'studioMenuPop', 'dashMorePop', 'insertPop', 'shapesPop', 'inkPop', 'viewPop'];
+    for (const id of ids) {
+      if (id === exceptId) continue;
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+    }
+  }
+
+  function togglePopover(id, e) {
+    if (e) e.stopPropagation();
+    const el = document.getElementById(id);
+    if (!el) return false;
+    const opening = !el.classList.contains('open');
+    closeAllPopovers(id);
+    el.classList.toggle('open', opening);
+    return opening;
+  }
+
+  document.addEventListener('click', (e) => {
+    const insidePop = e.target.closest('.menu-pop, .dock-popover, .popover');
+    if (!insidePop) closeAllPopovers();
+  });
 
   function cancelAssWriteDwell() {
     if (state.assWrite.dwellTimer) {
@@ -2419,13 +2646,13 @@ header("Pragma: no-cache");
   }
 
   function updatePaperBtnLabel() {
-    const btn = document.getElementById('paperStyleBtn');
+    const tag = document.getElementById('paperStyleTag');
     const labels = {
-      diary: '📖 Diary Lines',
-      grid: '▦ Graph Grid',
-      blank: '⬜ Blank Cream',
+      diary: 'Diary',
+      grid: 'Grid',
+      blank: 'Blank',
     };
-    btn.textContent = labels[state.paperStyle] || '📖 Diary Lines';
+    if (tag) tag.textContent = labels[state.paperStyle] || 'Diary';
   }
 
   async function fetchApiInfo(forceArp = false) {
@@ -3100,7 +3327,7 @@ header("Pragma: no-cache");
   canvas.addEventListener('pointerdown', (e) => {
     cancelAssWriteDwell();
     if (activeTextAnchor) commitInlineText();
-    document.getElementById('phonePopover').classList.remove('open');
+    closeAllPopovers();
     canvas.setPointerCapture(e.pointerId);
 
     const sx = e.clientX, sy = e.clientY;
@@ -3444,29 +3671,60 @@ header("Pragma: no-cache");
     };
   });
 
-  // ── BOARD WORKSPACE CONTROLS ──
-  document.getElementById('backToDashBtn').onclick = () => enterLandingView(true);
-  document.getElementById('brandHomeClick').onclick = () => enterLandingView(true);
+  // ── BOARD WORKSPACE CONTROLS & POPOVER TRIGGERS ──
+  document.getElementById('backToDashBtn').onclick = () => { closeAllPopovers(); enterLandingView(true); };
+  document.getElementById('brandHomeClick').onclick = () => { closeAllPopovers(); enterLandingView(true); };
+  document.getElementById('dashMoreBtn').onclick = (e) => togglePopover('dashMorePop', e);
+  document.getElementById('pageMenuBtn').onclick = (e) => togglePopover('pageMenuPop', e);
+  document.getElementById('studioMenuBtn').onclick = (e) => togglePopover('studioMenuPop', e);
+  document.getElementById('insertToolBtn').onclick = (e) => togglePopover('insertPop', e);
+  document.getElementById('shapesToolBtn').onclick = (e) => togglePopover('shapesPop', e);
+  document.getElementById('inkMoreBtn').onclick = (e) => togglePopover('inkPop', e);
+  document.getElementById('viewPopBtn').onclick = (e) => togglePopover('viewPop', e);
+
+  const SHAPE_ICONS = { arrow: '↗', line: '╱', rect: '▭', ellipse: '◯', diamond: '◇' };
+  const INSERT_ICONS = { text: 'T', sticky: '🗒' };
 
   function setTool(t) {
     state.tool = t;
-    document.querySelectorAll('.tool-btn[data-tool]').forEach(b => {
+    document.querySelectorAll('[data-tool]').forEach(b => {
       b.classList.toggle('active', b.dataset.tool === t);
     });
+    const isShape = Object.prototype.hasOwnProperty.call(SHAPE_ICONS, t);
+    const isInsert = Object.prototype.hasOwnProperty.call(INSERT_ICONS, t);
+    const shapeBtn = document.getElementById('shapesToolBtn');
+    const insertBtn = document.getElementById('insertToolBtn');
+    if (shapeBtn) {
+      shapeBtn.classList.toggle('active', isShape);
+      if (isShape) document.getElementById('shapesToolIcon').textContent = SHAPE_ICONS[t];
+    }
+    if (insertBtn) {
+      insertBtn.classList.toggle('active', isInsert);
+      if (isInsert) document.getElementById('insertToolIcon').textContent = INSERT_ICONS[t];
+    }
+    closeAllPopovers();
   }
-  document.querySelectorAll('.tool-btn[data-tool]').forEach(b => {
+  document.querySelectorAll('[data-tool]').forEach(b => {
     b.addEventListener('click', () => setTool(b.dataset.tool));
   });
   document.querySelectorAll('.color-dot').forEach(d => {
     d.addEventListener('click', () => {
-      state.color = d.dataset.color;
-      document.querySelectorAll('.color-dot').forEach(x => x.classList.toggle('active', x === d));
+      const col = d.dataset.color;
+      state.color = col;
+      document.querySelectorAll('.color-dot').forEach(x => x.classList.toggle('active', x.dataset.color === col));
+      const sw = document.getElementById('inkMoreSwatch');
+      if (sw) sw.style.background = col;
+      if (state.tool === 'eraser') setTool('pen');
+      closeAllPopovers();
     });
   });
   document.querySelectorAll('.size-btn').forEach(b => {
     b.addEventListener('click', () => {
       state.width = parseFloat(b.dataset.size) || 3.2;
       document.querySelectorAll('.size-btn').forEach(x => x.classList.toggle('active', x === b));
+      const tag = document.getElementById('nibSizeTag');
+      if (tag) tag.textContent = b.dataset.lbl || 'M';
+      closeAllPopovers();
     });
   });
 
@@ -3516,7 +3774,7 @@ header("Pragma: no-cache");
       : '✓ Deferred Sync ON — fast local writing with calm batch sync');
   };
 
-  document.getElementById('assWriteToggleBtn').onclick = () => {
+  function toggleAssWrite() {
     state.assWrite.config.enabled = !state.assWrite.config.enabled;
     if (!state.assWrite.config.enabled) cancelAssWriteDwell();
     try { localStorage.setItem('mboard_asswrite_cfg_v1', JSON.stringify(state.assWrite.config)); } catch (_) {}
@@ -3524,7 +3782,10 @@ header("Pragma: no-cache");
     showToast(state.assWrite.config.enabled
       ? '✦ assWrite ON — auto-scrolls smoothly when writing near bottom'
       : '✦ assWrite paused');
-  };
+  }
+  document.getElementById('assWriteToggleBtn').onclick = toggleAssWrite;
+  document.getElementById('assWriteQuickBtn').onclick = toggleAssWrite;
+  document.getElementById('menuAssWriteBtn').onclick = toggleAssWrite;
   document.getElementById('assWriteUndoBtn').onclick = () => {
     document.getElementById('assWriteChip').classList.remove('show');
     if (state.assWrite.lastScrollDelta > 0) {
@@ -3561,12 +3822,14 @@ header("Pragma: no-cache");
     }
   };
   document.getElementById('renameBoardBtn').onclick = () => {
+    closeAllPopovers();
     warnIfRiskyOnce();
     const cur = state.boards.find(b => b.id === state.activeBoardId);
     const title = prompt('Rename page:', cur?.title || 'Diary Page');
     if (title && title.trim()) wsSend({ t: 'board_rename', board_id: state.activeBoardId, title: title.trim() });
   };
   document.getElementById('deleteBoardBtn').onclick = () => {
+    closeAllPopovers();
     if (state.boards.length <= 1) { alert('Keep at least one diary page.'); return; }
     if (confirm('Delete this diary page permanently?')) wsSend({ t: 'board_delete', board_id: state.activeBoardId });
   };
@@ -3579,6 +3842,7 @@ header("Pragma: no-cache");
   };
 
   document.getElementById('exportPdfBtn').onclick = () => {
+    closeAllPopovers();
     if (!state.activeBoardId) return;
     flushDeferredSync('export');
     showToast('Building Zwanane-style A4 Vector PDF...');
@@ -3761,10 +4025,13 @@ header("Pragma: no-cache");
       body.innerHTML = '<div style="padding:18px;text-align:center;color:#dc2626;font-size:0.84rem;">Could not load reviews.</div>';
     }
   }
-  document.getElementById('dashReviewsBtn').onclick = () => {
+  function openReviewsModal() {
+    closeAllPopovers();
     document.getElementById('reviewsModalBg').classList.add('open');
     loadMBoardReviews();
-  };
+  }
+  document.getElementById('dashReviewsBtn').onclick = openReviewsModal;
+  document.getElementById('boardReviewsBtn').onclick = openReviewsModal;
   document.getElementById('reviewsRefreshBtn').onclick = loadMBoardReviews;
   document.getElementById('reviewsCloseBtn').onclick = () => {
     document.getElementById('reviewsModalBg').classList.remove('open');
@@ -3781,13 +4048,11 @@ header("Pragma: no-cache");
     state.showFrame = true;
     wsSend({ t: 'frame', board_id: state.activeBoardId, frame: state.frame });
     state.needsRedraw = true;
+    closeAllPopovers();
   };
 
   document.getElementById('phoneStatusBtn').onclick = (e) => {
-    e.stopPropagation();
-    const pop = document.getElementById('phonePopover');
-    const opening = !pop.classList.contains('open');
-    pop.classList.toggle('open');
+    const opening = togglePopover('phonePopover', e);
     if (opening) fetchApiInfo(true);
   };
   document.getElementById('popCopyBtn').onclick = () => copyText(`${state.lanIp}:8790`, 'Host copied');
@@ -3831,6 +4096,7 @@ header("Pragma: no-cache");
       : '🔓 Zoom unlocked');
   };
   document.getElementById('fitMarginsBtn').onclick = () => {
+    closeAllPopovers();
     if (state.zoomLocked) {
       // Respect Zoom Lock: center horizontally between Red Margins without altering zoom!
       const midX = (state.marginLeft + state.marginRight) * 0.5;
@@ -3858,6 +4124,7 @@ header("Pragma: no-cache");
   };
 
   document.getElementById('exportPngBtn').onclick = () => {
+    closeAllPopovers();
     const exp = document.createElement('canvas');
     exp.width = window.innerWidth * 2;
     exp.height = window.innerHeight * 2;
@@ -3877,6 +4144,7 @@ header("Pragma: no-cache");
 
   // Keyboard shortcuts (active only when inside Board View & not typing in inputs/modals)
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllPopovers();
     if (state.view !== 'board') return;
     const tag = (document.activeElement?.tagName || '').toUpperCase();
     if (document.activeElement === textEl || tag === 'INPUT' || tag === 'TEXTAREA') return;
